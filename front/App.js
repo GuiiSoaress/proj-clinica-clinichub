@@ -120,7 +120,13 @@ function RootNavigator() {
   return (
     <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
-        screenOptions={{ headerShown: false, cardStyle: { backgroundColor: colors.bg } }}
+        screenOptions={{
+          headerShown: false,
+          cardStyle: {
+            backgroundColor: colors.bg,
+            ...(Platform.OS === 'web' ? { flex: 1, height: '100%', overflow: 'hidden' } : {}),
+          },
+        }}
       >
         {token ? (
           // === ROTAS PRIVADAS (Usuário Logado) ===
