@@ -11,7 +11,8 @@ public record DadosDetalhamentoMedico(
     String telefone,
     String crm,
     Especialidade especialidade,
-    Endereco endereco
+    Endereco endereco,
+    String fotoUri
 ) {
     public DadosDetalhamentoMedico(Medico medico) {
         this(
@@ -21,7 +22,8 @@ public record DadosDetalhamentoMedico(
             medico.getTelefone(),
             medico.getCrm(),
             medico.getEspecialidade(),
-            medico.getEndereco()
+            medico.getEndereco(),
+            medico.getFotoUri()
         );
     }
 }

@@ -61,6 +61,16 @@ public class MedicoController {
         return ResponseEntity.ok(new DadosDetalhamentoMedico(medico));
     }
 
+    @PutMapping("/{id}")
+    @Transactional
+    public ResponseEntity<DadosDetalhamentoMedico> atualizarPorId(
+            @PathVariable Long id,
+            @RequestBody DadosAtualizacaoMedico dados) {
+        var medico = medicoRepository.getReferenceById(id);
+        medico.atualizarInformacoes(new DadosAtualizacaoMedico(id, dados.nome(), dados.telefone(), dados.endereco(), dados.fotoUri()));
+        return ResponseEntity.ok(new DadosDetalhamentoMedico(medico));
+    }
+
     @DeleteMapping("/{id}")
     @Transactional
     public ResponseEntity<Void> excluir(@PathVariable Long id) {

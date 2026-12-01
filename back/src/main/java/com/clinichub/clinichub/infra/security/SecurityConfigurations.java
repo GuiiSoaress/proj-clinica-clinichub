@@ -44,6 +44,15 @@ public class SecurityConfigurations {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(req -> {
                     req.requestMatchers(HttpMethod.POST, "/login").permitAll();
+                    req.requestMatchers(HttpMethod.POST, "/medicos/**").hasRole("RECEPCAO");
+                    req.requestMatchers(HttpMethod.PUT, "/medicos/**").hasRole("RECEPCAO");
+                    req.requestMatchers(HttpMethod.DELETE, "/medicos/**").hasRole("RECEPCAO");
+                    req.requestMatchers(HttpMethod.POST, "/pacientes/**").hasRole("RECEPCAO");
+                    req.requestMatchers(HttpMethod.PUT, "/pacientes/**").hasRole("RECEPCAO");
+                    req.requestMatchers(HttpMethod.DELETE, "/pacientes/**").hasRole("RECEPCAO");
+                    req.requestMatchers(HttpMethod.POST, "/consultas").hasRole("PACIENTE");
+                    req.requestMatchers(HttpMethod.PUT, "/consultas/**").hasRole("PACIENTE");
+                    req.requestMatchers(HttpMethod.GET, "/agenda/consultas").hasRole("RECEPCAO");
                     req.anyRequest().authenticated();
                 })
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

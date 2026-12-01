@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -35,6 +36,11 @@ public class TratadorDeErros {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<DadosErro> tratarErro401() {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new DadosErro("Login ou senha inválidos"));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<DadosErro> tratarErro403() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new DadosErro("Acesso negado para o seu perfil."));
     }
 
     @ExceptionHandler(ValidacaoException.class)

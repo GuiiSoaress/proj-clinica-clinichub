@@ -7,10 +7,20 @@ public record DadosListagemMedico(
     Long id,
     String nome,
     String email,
+    String telefone,
     String crm,
-    Especialidade especialidade
+    Especialidade especialidade,
+    String fotoUri
 ) {
     public DadosListagemMedico(Medico medico) {
-        this(medico.getId(), medico.getNome(), medico.getEmail(), medico.getCrm(), medico.getEspecialidade());
+        this(
+            medico.getId(),
+            medico.getNome(),
+            medico.getEmail(),
+            medico.getTelefone(),
+            medico.getCrm(),
+            medico.getEspecialidade(),
+            medico.getFotoUri()
+        );
     }
 }

@@ -1,8 +1,11 @@
 package com.clinichub.clinichub.enums;
 
 public enum Especialidade {
-    CARDIOLOGIA, 
+    CARDIOLOGIA,
     DERMATOLOGIA,
     GINECOLOGIA,
-    ORTOPEDIA
+    ORTOPEDIA,
+    PNEUMOLOGIA,
+    CLINICO_GERAL,
+    UROLOGIA
 }

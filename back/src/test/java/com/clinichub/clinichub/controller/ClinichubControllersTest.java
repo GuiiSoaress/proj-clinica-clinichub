@@ -50,6 +50,7 @@ import com.clinichub.clinichub.model.entity.Paciente;
 import com.clinichub.clinichub.model.entity.Usuario;
 import com.clinichub.clinichub.repository.MedicoRepository;
 import com.clinichub.clinichub.repository.PacienteRepository;
+import com.clinichub.clinichub.repository.UsuarioRepository;
 import com.clinichub.clinichub.service.ConsultaService;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -72,6 +73,9 @@ class ClinichubControllersTest {
     @Mock
     private TokenService tokenService;
 
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -79,7 +83,7 @@ class ClinichubControllersTest {
         var medicoController = new MedicoController(medicoRepository);
         var pacienteController = new PacienteController(pacienteRepository);
         var consultaController = new ConsultaController(consultaService);
-        var autenticacaoController = new AutenticacaoController(authenticationManager, tokenService);
+        var autenticacaoController = new AutenticacaoController(authenticationManager, tokenService, usuarioRepository);
 
         mockMvc = MockMvcBuilders.standaloneSetup(
                         medicoController,

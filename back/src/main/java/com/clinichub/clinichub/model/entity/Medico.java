@@ -4,6 +4,7 @@ import com.clinichub.clinichub.enums.Especialidade;
 import com.clinichub.clinichub.model.dto.DadosAtualizacaoMedico;
 import com.clinichub.clinichub.model.dto.DadosCadastroMedico;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -17,15 +18,15 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-@Entity 
+@Entity
 @Table(name = "medicos")
-@Getter 
-@NoArgsConstructor 
+@Getter
+@NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
 public class Medico {
-    
-    @Id 
+
+    @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
@@ -42,6 +43,21 @@ public class Medico {
 
     private Boolean ativo;
 
+    @Column(name = "foto_uri")
+    private String fotoUri;
+
+    public Medico(
+            Long id,
+            String nome,
+            String email,
+            String telefone,
+            String crm,
+            Especialidade especialidade,
+            Endereco endereco,
+            Boolean ativo) {
+        this(id, nome, email, telefone, crm, especialidade, endereco, ativo, null);
+    }
+
     public Medico(DadosCadastroMedico dados) {
         this.ativo = true;
         this.nome = dados.nome();
@@ -50,6 +66,7 @@ public class Medico {
         this.crm = dados.crm();
         this.especialidade = dados.especialidade();
         this.endereco = new Endereco(dados.endereco());
+        this.fotoUri = dados.fotoUri();
     }
 
     public void atualizarInformacoes(DadosAtualizacaoMedico dados) {
@@ -65,6 +82,9 @@ public class Medico {
         }
         if (dados.endereco() != null) {
             this.endereco.atualizarInformacoes(dados.endereco());
+        }
+        if (dados.fotoUri() != null) {
+            this.fotoUri = dados.fotoUri().isBlank() ? null : dados.fotoUri();
         }
     }
 
