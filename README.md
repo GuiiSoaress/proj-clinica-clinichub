@@ -38,7 +38,7 @@ Checklist dos entregáveis previstos na Situação de Aprendizagem Desafiadora d
 Ensino. Marque conforme cada item for implementado pela squad — cada aula do curso avança
 alguns destes itens.
 
-- [ ] Protótipo wireframe das interfaces da aplicação (Figma)
+- [x] Protótipo wireframe das interfaces da aplicação (Figma)
 - [x] Projeto do aplicativo configurado e versionado no Git 
 - [x] Cadastro de foto de perfil (paciente e médico) via câmera do dispositivo 
 - [x] Login com biometria implementado para médico/recepção 
@@ -50,7 +50,7 @@ alguns destes itens.
 - [ ] Operações de escrita (cadastro/edição/exclusão) para pacientes, médicos,
       especialidades e horários 
 - [ ] Integração inicial com os endpoints de usuários e login, via HTTPS
-- [ ] Identificação dos recursos que dependem de Web Services de terceiros
+- [x] Identificação dos recursos que dependem de Web Services de terceiros (ADRs em `Docs/`)
 - [x] Notificação local/push como lembrete de consulta agendada (Aulas 8 e 9)
 - [x] Processamento multithread para tarefas pesadas não travarem a interface (Aula 10)
 - [ ] Sincronização da agenda em segundo plano (tarefa/serviço background)
@@ -68,18 +68,21 @@ alguns destes itens.
 
 ## Telas principais
 
-<!-- Documentem cada tela conforme forem construindo, descrevendo função e navegação. -->
-
 | Tela | Funcionalidade | Navega para |
 |---|---|---|
-| Splash | [a preencher] | Menu |
-| Menu | [a preencher] | Médicos, Pacientes, Consultas |
-| Médicos (listagem) | [a preencher] | Cadastro/Edição de Médico |
-| Cadastro/Edição de Médico | Cadastro e edição de dados do médico com foto de perfil via câmera (`expo-image-picker`) | Agendar (volta) |
-| Login Biométrico | Destranca o token salvo no cofre do dispositivo via digital/biometria (`expo-local-authentication`) | Início, Login (e-mail/senha) |
+| Login (`Login.js`) | Autentica o usuário na API e grava a sessão no cofre seguro (`expo-secure-store`) | Início, Login Biométrico |
+| Login Biométrico (`LoginBiometrico.js`) | Destranca o token salvo no cofre do dispositivo via digital/biometria (`expo-local-authentication`) | Início, Login (e-mail/senha) |
+| Início (`Inicio.js`) | Painel principal com atalhos rápidos e lista das próximas consultas | Agendar, Minhas Consultas, Perfil, Como Chegar, Detalhes da Consulta |
+| Agendar (`Agendar.js`) | Busca e filtro de médicos por nome e especialidade para iniciar um agendamento | Confirmar, Cadastro/Edição de Médico |
+| Cadastro/Edição de Médico (`CadastroEdicaoMedicoScreen.js`) | Cadastro e edição de dados do médico com foto de perfil via câmera (`expo-image-picker`) | Agendar (volta) |
+| Confirmar (`Confirmar.js`) | Escolha de data e horário para novo agendamento ou remarcação | Confirmada, Como Chegar |
+| Confirmada / Detalhes (`Confirmada.js`) | Resumo da consulta, status do lembrete, cancelamento com confirmação, remarcação e acesso aos sinais vitais | Minhas Consultas, Confirmar (remarcar), Sinais Vitais, Início |
+| Minhas Consultas (`Consultas.js`) | Listagem de consultas por status (Próximas, Concluídas, Canceladas) e atalho da recepção para agenda | Confirmada, Agendar, Sincronizar Agenda |
+| Sinais Vitais (`SinaisVitais.js`) | Leitura de frequência cardíaca via Bluetooth BLE ou digitação manual com envio ao prontuário | Confirmada (volta) |
 | Como Chegar / Mapa da Clínica (`MapaClinica.js`) | Exibe a localização da unidade em mapa interativo (`react-native-maps`), enquadra usuário e clínica (`fitToCoordinates`), calcula distância/tempo (GPS) e delega a rota ao app nativo (`Linking.openURL`) | — |
-| Sincronizar Agenda (Recepção) | Sincroniza a agenda da clínica e detecta conflitos de horários em fatias sem travar a interface (restrita à recepção) | — |
-| [adicionar novas telas conforme implementadas] | | |
+| Perfil (`Perfil.js`) | Foto de perfil via câmera, bloqueio de sessão para biometria, logout e atalhos administrativos | Minhas Consultas, Sincronizar Agenda, Como Chegar, Cadastrar Médico, Notificações |
+| Notificações (`NotificacoesScreen.js`) | Auditoria de lembretes locais agendados, permissões e registro do token de push | — |
+| Sincronizar Agenda (`SincronizarAgenda.js`) | Sincroniza a agenda da clínica e detecta conflitos de horários em fatias sem travar a interface (restrita à recepção) | — |
 
 ## Tecnologias
 
@@ -87,9 +90,8 @@ alguns destes itens.
 - React Navigation (`@react-navigation/native`, `@react-navigation/stack`)
 - Mapas nativos: `react-native-maps` (Google Maps no Android, Apple Maps no iOS)
 - Periféricos e armazenamento seguro: `expo-image-picker`, `expo-local-authentication`, `expo-location`, `expo-secure-store`, `react-native-ble-plx`
-- Comunicação e notificações: `expo-notifications`, `expo-device`
-- [a preencher: bibliotecas das próximas aulas — expo-task-manager, etc.]
-- API RESTful da clínica (mock local via `json-server` / `auth-api.js` durante o desenvolvimento)
+- Comunicação e notificações: `expo-notifications`, `expo-device`, `@react-native-async-storage/async-storage`
+- API mock local em Node.js (`front/servidor/auth-api.js`) durante o desenvolvimento
 
 ## Pré-requisitos
 
@@ -109,14 +111,15 @@ npm install
 
 ### Variáveis de configuração
 
-O endereço da API é definido em `src/services/api.js`:
+O endereço da API é resolvido automaticamente em `front/src/services/api.js` (via `EXPO_PUBLIC_API_URL`, pelo host do Expo Go em dispositivo físico, ou `http://localhost:3001` na Web/emulador):
 
 ```js
-const BASE_URL = "http://localhost:3001";
+const BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||
+  `http://${descobrirHostApi()}:3001`;
 ```
 
-> Em dispositivo físico (Expo Go), `localhost` não funciona — use o IP da máquina que
-> está rodando a API/mock, na mesma rede Wi-Fi.
+> Em dispositivo físico sem descoberta automática, defina `EXPO_PUBLIC_API_URL=http://<IP-DA-MAQUINA>:3001` no `.env` dentro de `front/`.
 
 ### Subindo a API mock (durante o desenvolvimento)
 

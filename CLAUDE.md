@@ -19,8 +19,7 @@ ClinicHub é um app mobile de agendamento de consultas para clínica médica. É
 | `front/` | App Expo / React Native (único código existente hoje). |
 | `back/` | Só um `README.md` vazio; backend ainda não existe. |
 | `Docs/` | Plano de testes e relatório de bugs da Aula 14 (`A14_05_*.docx`, `A14_06_*.docx`), ADRs em `.docx` (001 serviço de mapas, 002 push notifications, 003 SMS), `004-bluetooth-modo-real.md` (como ativar o BLE real), `Link Figma.txt` e imagem do protótipo. |
-| `README.md` | Descrição do projeto, squad e checklist de funcionalidades (ainda com trechos do template). |
-| `package-lock.json` (raiz) | Resquício; as dependências reais ficam em `front/`. |
+| `README.md` | Descrição do projeto, squad e checklist de funcionalidades. |
 
 ## Decisões arquiteturais (ADRs em `Docs/`)
 
@@ -53,9 +52,8 @@ Os ADRs são do squad "Clinic Hub", datados de 03/09/2026. Todos seguem o mesmo 
 - **Notificações Locais e Push (Aulas 8 e 9):** gerenciador de lembretes locais `lembretes.js` + push service `push.js` com persistência de token e navegação condicional ao tocar no lembrete.
 - **Multithreading (Aula 10):** detecção de conflitos de agenda cooperativa em fatias sem travar a interface (`processamento.js` e `useTarefaPesada.js`).
 - **Mapas (Aula 12):** tela `MapaClinica.js` (`react-native-maps`), initialRegion, fitToCoordinates com edgePadding, pinColor, acessibilidade via leitor de tela (accessibilityLabel, selectable) e delegação de rotas para o app nativo via deep linking (`geo:` / `maps:`).
-- **Em mock:** consultas, médicos iniciais e horários vêm de `front/src/data/mock.js` e do estado local em `front/src/context/AppContext.js`.
-- **Não iniciado:** CRUD completo na API REST, SMS (Aula 13), testes E2E (Aula 14), build de produção (Aula 15).
-- **Legado:** `front/mockup/db_clinica.json` (base do `json-server`, com `medicos` e `pacientes`).
+- **Em mock:** consultas e médicos iniciais caem no fallback de `front/src/data/mock.js` quando a API está offline, e horários vêm de `mock.js`; a agenda volumosa de 4.000 consultas da `auth-api.js` é gerada deterministicamente por `front/servidor/gerar-agenda-clinica.js`.
+- **Não iniciado:** backend real em `back/`, sincronização em background (Aula 11), SMS (Aula 13), testes E2E (Aula 14), build de produção (Aula 15).
 
 ## Comandos
 
