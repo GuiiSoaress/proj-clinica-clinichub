@@ -56,11 +56,8 @@ function inteiroAleatorio(rand, min, max) {
   return Math.floor(rand() * (max - min + 1)) + min;
 }
 
-function criarDataConsulta(baseUtcMs, diaOffset, hora, minuto) {
-  const data = new Date(baseUtcMs);
-  data.setUTCDate(data.getUTCDate() + diaOffset);
-  data.setUTCHours(hora, minuto, 0, 0);
-  return data.toISOString();
+function criarDataConsulta(baseAno, baseMes, baseDia, diaOffset, hora, minuto) {
+  return new Date(baseAno, baseMes, baseDia + diaOffset, hora, minuto, 0, 0).toISOString();
 }
 
 /**
@@ -69,7 +66,9 @@ function criarDataConsulta(baseUtcMs, diaOffset, hora, minuto) {
  */
 function gerarAgendaClinica({ total = 4000, seed = 202610, conflitosExtras = 45 } = {}) {
   const rand = criarGeradorAleatorio(seed);
-  const baseUtcMs = Date.UTC(2026, 10, 25, 0, 0, 0, 0); // 2026-11-25
+  const baseAno = 2026;
+  const baseMes = 10; // novembro
+  const baseDia = 25;
   const consultas = [];
 
   const quantidadeConflitosPlanejados = Math.min(conflitosExtras, Math.floor(total / 4));
@@ -95,7 +94,7 @@ function gerarAgendaClinica({ total = 4000, seed = 202610, conflitosExtras = 45 
     const hora = 8 + Math.floor(slot / 2);
     const minuto = (slot % 2) * 30;
     const duracaoMinutos = rand() < 0.35 ? 60 : 30;
-    const dataHora = criarDataConsulta(baseUtcMs, dia, hora, minuto);
+    const dataHora = criarDataConsulta(baseAno, baseMes, baseDia, dia, hora, minuto);
 
     consultas.push(criarRegistro(i, medico, dataHora, duracaoMinutos));
   }
@@ -106,8 +105,8 @@ function gerarAgendaClinica({ total = 4000, seed = 202610, conflitosExtras = 45 
   //    14:00 (60 min) sobrepõe 14:00 (30 min) e 14:30 (30 min) do mesmo médico.
   if (proximoId + 2 <= total) {
     const medicoTriplo = MEDICOS_AGENDA[0];
-    const data1400 = criarDataConsulta(baseUtcMs, 2, 14, 0);
-    const data1430 = criarDataConsulta(baseUtcMs, 2, 14, 30);
+    const data1400 = criarDataConsulta(baseAno, baseMes, baseDia, 2, 14, 0);
+    const data1430 = criarDataConsulta(baseAno, baseMes, baseDia, 2, 14, 30);
 
     consultas.push(criarRegistro(proximoId++, medicoTriplo, data1400, 60));
     consultas.push(criarRegistro(proximoId++, medicoTriplo, data1400, 30));

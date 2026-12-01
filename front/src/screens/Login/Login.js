@@ -12,8 +12,8 @@ import { validarLogin } from '../../regras';
 export default function Login({ navigation }) {
   const insets = useSafeAreaInsets();
   const { login } = useApp();
-  const [email, setEmail] = useState('recepcao@clinica.com');
-  const [senha, setSenha] = useState('clinica123');
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
   const [entrando, setEntrando] = useState(false);
   const [erroLogin, setErroLogin] = useState(null);
   const [biometriaDisponivel, setBiometriaDisponivel] = useState(false);

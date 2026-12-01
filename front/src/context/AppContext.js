@@ -230,29 +230,20 @@ export function AppProvider({ children }) {
           console.warn('Não foi possível remarcar consulta na API (mantendo no app local):', err?.message);
         }
 
-        let consultaAtualizada = null;
-        let resultadoLembrete = null;
+        const alvo = consultas.find((c) => c.id === id);
+        if (!alvo) {
+          return { id, consulta: null, lembrete: null };
+        }
 
-        setConsultas((atual) =>
-          atual.map((c) => {
-            if (c.id === id) {
-              consultaAtualizada = { ...c, data, hora };
-              return consultaAtualizada;
-            }
-            return c;
-          })
-        );
+        const consultaAtualizada = { ...alvo, data, hora };
 
         // 2. Chama agendarLembrete de novo com a nova data (Passo 3 - Item 14)
         // Como agendarLembrete cancela o lembrete anterior automaticamente, não acumula avisos.
-        if (consultaAtualizada) {
-          resultadoLembrete = await agendarLembrete(consultaAtualizada, opcoesLembrete);
-          setConsultas((atual) =>
-            atual.map((c) => (c.id === id ? { ...c, lembrete: resultadoLembrete } : c))
-          );
-        }
+        const resultadoLembrete = await agendarLembrete(consultaAtualizada, opcoesLembrete);
+        const consultaFinal = { ...consultaAtualizada, lembrete: resultadoLembrete };
 
-        return { id, consulta: consultaAtualizada, lembrete: resultadoLembrete };
+        setConsultas((atual) => atual.map((c) => (c.id === id ? consultaFinal : c)));
+        return { id, consulta: consultaFinal, lembrete: resultadoLembrete };
       },
 
       cancelar: async (id) => {

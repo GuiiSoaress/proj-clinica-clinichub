@@ -250,6 +250,35 @@ describe('fluxo de cancelamento', () => {
   });
 });
 
+// ---------------------------------------------------------------- remarcação
+describe('fluxo de remarcação', () => {
+  it('remarca a consulta, envia PUT para a API e reprograma o lembrete', async () => {
+    await entrar();
+    await fireEvent.press(screen.getByTestId('atalho-consultas'));
+    await screen.findByTestId('tela-consultas', {}, TETO);
+    await fireEvent.press(screen.getByTestId('consulta-c1'));
+    await screen.findByTestId('tela-confirmada', {}, TETO);
+
+    await fireEvent.press(screen.getByTestId('botao-remarcar'));
+    await screen.findByTestId('tela-confirmar', {}, TETO);
+
+    await fireEvent.press(screen.getByTestId('botao-proximo-mes'));
+    await fireEvent.press(screen.getByTestId('dia-20'));
+    await fireEvent.press(screen.getByTestId('horario-15:30'));
+    await fireEvent.press(screen.getByTestId('botao-confirmar'));
+
+    expect(await screen.findByTestId('tela-confirmada', {}, TETO)).toBeOnTheScreen();
+    expect(screen.getByTestId('titulo-confirmada')).toHaveTextContent('Consulta Remarcada!');
+    expect(screen.getByTestId('resumo-hora')).toHaveTextContent('15:30');
+    expect(screen.getByTestId('lembrete-programado')).toBeOnTheScreen();
+    expect(agendarLembrete).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/consultas\/c1$/),
+      expect.objectContaining({ method: 'PUT' })
+    );
+  });
+});
+
 // ---------------------------------------------------------------- jornada
 describe('jornada completa', () => {
   it('entra, escolhe médico e horário, confirma, vê o resumo e volta com as escolhas limpas', async () => {
