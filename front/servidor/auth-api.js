@@ -24,8 +24,6 @@
 
 const http = require('http');
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const { gerarAgendaClinica } = require('./gerar-agenda-clinica');
 
 const PORTA = Number(process.env.PORT) || 3001;
@@ -37,10 +35,14 @@ const USUARIOS = [
 ];
 
 const MEDICOS = [
-  { id: 1, nome: 'João de Oliveira', especialidade: 'Cardiologista', crm: '12345/MG' },
-  { id: 2, nome: 'Antônio de Oliveira', especialidade: 'Pediatra', crm: '23456/MG' },
-  { id: 3, nome: 'Maria da Silva', especialidade: 'Dermatologista', crm: '34567/SP' },
-  { id: 4, nome: 'Beatriz Souza', especialidade: 'Ginecologista', crm: '45678/RJ' },
+  { id: 1, nome: 'Dra Camila Rocha', especialidade: 'Cardiologia', crm: '513115-SP' },
+  { id: 2, nome: 'Dr Roberto Mendes', especialidade: 'Cardiologia', crm: '402887-SP' },
+  { id: 3, nome: 'Dra Ana Lima', especialidade: 'Cardiologia', crm: '377210-SP' },
+  { id: 4, nome: 'Dra Beatriz Souza', especialidade: 'Ginecologia', crm: '298114-SP' },
+  { id: 5, nome: 'Dr Carlos Santos', especialidade: 'Pneumologia', crm: '310552-SP' },
+  { id: 6, nome: 'Dr João de Oliveira', especialidade: 'Clínico Geral', crm: '120934-SP' },
+  { id: 7, nome: 'Dr Paulo Ferraz', especialidade: 'Urologia', crm: '445871-SP' },
+  { id: 8, nome: 'Dra Helena Duarte', especialidade: 'Dermatologia', crm: '267300-SP' },
 ];
 
 // Tokens validos, em memoria: token -> id do usuario.
@@ -59,14 +61,24 @@ function json(res, status, corpo) {
   res.end(texto);
 }
 
-function lerCorpo(req) {
+const LIMITE_CORPO_BYTES = 64 * 1024;
+
+function lerCorpo(req, logar = true) {
   return new Promise((resolve) => {
     let dados = '';
-    req.on('data', (pedaco) => { dados += pedaco; });
+    let excedido = false;
+    req.on('data', (pedaco) => {
+      if (excedido) return;
+      dados += pedaco;
+      if (Buffer.byteLength(dados, 'utf8') > LIMITE_CORPO_BYTES) {
+        excedido = true;
+        resolve(null);
+        req.destroy();
+      }
+    });
     req.on('end', () => {
-      // Este log existe de proposito: em HTTP puro, tudo o que o app envia
-      // chega legivel deste lado - e a qualquer um no caminho.
-      console.log('  corpo recebido (texto puro):', dados);
+      if (excedido) return;
+      if (logar) console.log('  corpo recebido (texto puro):', dados);
       try { resolve(JSON.parse(dados || '{}')); } catch (e) { resolve(null); }
     });
   });
@@ -114,34 +126,7 @@ const CONSULTAS = [
 const DISPOSITIVOS = new Map();
 
 // Base volumosa da agenda da clínica para conferência de conflitos pela recepção (Aula 10).
-function carregarAgendaClinica() {
-  const caminhoDb = path.join(__dirname, '..', 'mockup', 'db_clinica.json');
-  try {
-    if (fs.existsSync(caminhoDb)) {
-      const db = JSON.parse(fs.readFileSync(caminhoDb, 'utf8'));
-      if (Array.isArray(db.consultas) && db.consultas.length > 0) {
-        return db.consultas;
-      }
-    }
-  } catch (err) {
-    console.warn('Falha ao ler db_clinica.json; gerando agenda em memória:', err.message);
-  }
-  return gerarAgendaClinica({ total: 4000 });
-}
-
-const AGENDA_CLINICA = carregarAgendaClinica();
-
-// Igual a lerCorpo, mas sem imprimir o conteúdo: usado em rotas que
-// recebem dado de saúde.
-function lerCorpoSemLog(req) {
-  return new Promise((resolve) => {
-    let dados = '';
-    req.on('data', (pedaco) => { dados += pedaco; });
-    req.on('end', () => {
-      try { resolve(JSON.parse(dados || '{}')); } catch (e) { resolve(null); }
-    });
-  });
-}
+const AGENDA_CLINICA = gerarAgendaClinica({ total: 4000 });
 
 function usuarioDoToken(req) {
   const cabecalho = req.headers['authorization'] || '';
@@ -159,7 +144,7 @@ const servidor = http.createServer(async (req, res) => {
 
   // ---------------------------------------------------------------- LOGIN
   if (req.method === 'POST' && req.url === '/login') {
-    const corpo = await lerCorpo(req);
+    const corpo = await lerCorpo(req, false);
     if (!corpo || !corpo.email || !corpo.senha) {
       return json(res, 400, { erro: 'Informe e-mail e senha.' });
     }
@@ -192,6 +177,46 @@ const servidor = http.createServer(async (req, res) => {
     return json(res, 200, MEDICOS);
   }
 
+  if (req.method === 'POST' && req.url === '/medicos') {
+    const usuario = usuarioDoToken(req);
+    if (!usuario) return json(res, 401, { erro: 'Token ausente ou inválido.' });
+    const corpo = await lerCorpo(req);
+    if (!corpo?.nome || !corpo?.especialidade || !corpo?.crm) {
+      return json(res, 400, { erro: 'Informe nome, especialidade e CRM.' });
+    }
+    const novo = {
+      id: Date.now(),
+      nome: String(corpo.nome).trim(),
+      especialidade: String(corpo.especialidade).trim(),
+      crm: String(corpo.crm).trim(),
+      ...(corpo.email ? { email: String(corpo.email).trim() } : {}),
+      ...(corpo.telefone ? { telefone: String(corpo.telefone).trim() } : {}),
+      ...(corpo.fotoUri ? { fotoUri: corpo.fotoUri } : {}),
+    };
+    MEDICOS.unshift(novo);
+    return json(res, 201, novo);
+  }
+
+  if (req.url.startsWith('/medicos/') && req.method === 'PUT') {
+    const usuario = usuarioDoToken(req);
+    if (!usuario) return json(res, 401, { erro: 'Token ausente ou inválido.' });
+    const id = req.url.split('/')[2];
+    const index = MEDICOS.findIndex((m) => String(m.id) === String(id));
+    if (index === -1) return json(res, 404, { erro: 'Médico não encontrado.' });
+    const corpo = await lerCorpo(req);
+    if (!corpo) return json(res, 400, { erro: 'Corpo da requisição inválido.' });
+    MEDICOS[index] = {
+      ...MEDICOS[index],
+      ...(corpo.nome ? { nome: String(corpo.nome).trim() } : {}),
+      ...(corpo.especialidade ? { especialidade: String(corpo.especialidade).trim() } : {}),
+      ...(corpo.crm ? { crm: String(corpo.crm).trim() } : {}),
+      email: corpo.email ?? MEDICOS[index].email,
+      telefone: corpo.telefone ?? MEDICOS[index].telefone,
+      fotoUri: corpo.fotoUri !== undefined ? corpo.fotoUri : MEDICOS[index].fotoUri,
+    };
+    return json(res, 200, MEDICOS[index]);
+  }
+
   // ------------------------------------------------- SINAIS VITAIS (Aula 7)
   // Recebe a média de frequência cardíaca importada via Bluetooth (ou
   // digitada manualmente) e grava no "prontuário" em memória.
@@ -200,9 +225,8 @@ const servidor = http.createServer(async (req, res) => {
     if (!usuario) {
       return json(res, 401, { erro: 'Token ausente ou inválido.' });
     }
-    // Lido sem o log de lerCorpo: sinal vital é dado de saúde e não vai
-    // para o console.
-    const corpo = await lerCorpoSemLog(req);
+    // Lido sem log: sinal vital é dado de saúde e não vai para o console.
+    const corpo = await lerCorpo(req, false);
     const bpm = Number(corpo?.frequenciaMedia);
     if (!corpo || !corpo.consultaId || !Number.isFinite(bpm) || bpm < 20 || bpm > 250) {
       return json(res, 400, { erro: 'Informe a consulta e uma frequência cardíaca entre 20 e 250 bpm.' });
@@ -256,11 +280,13 @@ const servidor = http.createServer(async (req, res) => {
     if (!usuario) return json(res, 401, { erro: 'Token ausente ou inválido.' });
     const id = req.url.split('/')[2];
     const corpo = await lerCorpo(req);
+    if (!corpo) return json(res, 400, { erro: 'Corpo da requisição inválido.' });
     const index = CONSULTAS.findIndex((c) => c.id === id);
     if (index === -1) return json(res, 404, { erro: 'Consulta não encontrada.' });
     CONSULTAS[index] = {
       ...CONSULTAS[index],
-      ...corpo,
+      ...(corpo.data ? { data: corpo.data } : {}),
+      ...(corpo.hora ? { hora: corpo.hora } : {}),
       atualizadoEm: new Date().toISOString(),
     };
     console.log(`  consulta remarcada/atualizada no servidor: ${id}`);

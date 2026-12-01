@@ -40,8 +40,8 @@ function formatarHorarioIntervalo(consulta) {
   const duracao = Number(consulta.duracaoMinutos) || 30;
   const fim = new Date(inicio.getTime() + duracao * 60000);
   const pad = (n) => String(n).padStart(2, '0');
-  const hIni = `${pad(inicio.getUTCHours())}:${pad(inicio.getUTCMinutes())}`;
-  const hFim = `${pad(fim.getUTCHours())}:${pad(fim.getUTCMinutes())}`;
+  const hIni = `${pad(inicio.getHours())}:${pad(inicio.getMinutes())}`;
+  const hFim = `${pad(fim.getHours())}:${pad(fim.getMinutes())}`;
   return `${hIni}–${hFim} (${duracao} min)`;
 }
 
@@ -50,7 +50,7 @@ function formatarDataDia(iso) {
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return '';
   const pad = (n) => String(n).padStart(2, '0');
-  return `${pad(data.getUTCDate())}/${pad(data.getUTCMonth() + 1)}/${data.getUTCFullYear()}`;
+  return `${pad(data.getDate())}/${pad(data.getMonth() + 1)}/${data.getFullYear()}`;
 }
 
 export default function SincronizarAgenda({ navigation }) {

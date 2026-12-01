@@ -7,30 +7,16 @@ import {
   Text,
   TextInput,
   ScrollView,
-  Image,
-  Pressable,
   StyleSheet,
-  Alert,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
-import { tirarFoto, CameraPermissaoNegada } from '../services/camera';
 import { validarMedico } from '../regras';
-import Icon from './Icons';
-import { Botao, iniciais } from './Layout';
+import FotoPerfilCampo, { avisar } from './FotoPerfilCampo';
+import { Botao } from './Layout';
 import { ESPECIALIDADES } from '../data/mock';
 import { colors, fonts } from '../theme';
-
-// Alert.alert não funciona no navegador (Expo Web) — este helper usa
-// window.alert no web e o Alert nativo no iOS/Android.
-const showAlert = (title, message) => {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    window.alert(`${title}\n\n${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
-};
 
 // Estado inicial vazio para um novo médico
 const initialMedicoState = {
@@ -75,26 +61,6 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
     setErrors({});
   }, [medico]);
 
-  const escolherFoto = async () => {
-    try {
-      // A câmera fica isolada no service (src/services/camera.js).
-      const uri = await tirarFoto();
-      // `null` = usuário fechou a câmera sem tirar foto: escolha normal, não erro.
-      if (uri) {
-        setFotoUri(uri);
-      }
-    } catch (e) {
-      if (e instanceof CameraPermissaoNegada) {
-        showAlert(
-          'Permissão necessária',
-          'Precisamos da permissão da câmera para tirar a foto de perfil do médico. Verifique os ajustes do aparelho.'
-        );
-        return;
-      }
-      showAlert('Erro na câmera', 'Não foi possível abrir a câmera neste dispositivo.');
-    }
-  };
-
   const handleChange = (name, value) => {
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
@@ -115,7 +81,7 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
 
   const handleSubmit = async () => {
     if (!validate()) {
-      showAlert('Revise o formulário', 'Preencha nome, especialidade e CRM do médico e confira os campos destacados.');
+      avisar('Revise o formulário', 'Preencha nome, especialidade e CRM do médico e confira os campos destacados.');
       return;
     }
 
@@ -126,13 +92,13 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
         fotoUri,
       };
       await onSave(dadosCompletos);
-      showAlert(
+      avisar(
         isEditing ? 'Sucesso' : 'Cadastro concluído',
         isEditing ? 'Dados do médico atualizados.' : 'Novo médico cadastrado com sucesso!'
       );
       navigation.goBack();
     } catch (erro) {
-      showAlert('Erro', erro.message || 'Não foi possível salvar os dados do médico.');
+      avisar('Erro', erro.message || 'Não foi possível salvar os dados do médico.');
     } finally {
       setSalvando(false);
     }
@@ -152,45 +118,17 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
       >
         {/* Foto de perfil em destaque no topo do formulário */}
         <View style={styles.topoFoto}>
-          <Pressable
-            testID="avatar-foto"
-            accessibilityRole="button"
-            accessibilityLabel="Tirar foto de perfil do médico"
-            onPress={escolherFoto}
-            style={({ pressed }) => [styles.avatarTouch, { opacity: pressed ? 0.85 : 1 }]}
-          >
-            {fotoUri ? (
-              <Image testID="foto-medico" source={{ uri: fotoUri }} style={styles.fotoAvatar} />
-            ) : (
-              <View style={styles.fotoPlaceholder}>
-                {formData.nome ? (
-                  <Text style={styles.placeholderIniciais}>{iniciais(formData.nome)}</Text>
-                ) : (
-                  <Icon name="camera" size={34} color={colors.green} />
-                )}
-              </View>
-            )}
-            <View style={styles.seloCamera}>
-              <Icon name="camera" size={16} color={colors.white} />
-            </View>
-          </Pressable>
-
-          <Pressable testID="botao-tirar-foto" accessibilityRole="button" onPress={escolherFoto} style={styles.botaoTirarFoto}>
-            <Text style={styles.botaoTirarFotoTexto}>
-              {fotoUri ? 'Tirar outra foto' : 'Tirar foto de perfil'}
-            </Text>
-          </Pressable>
-
-          {fotoUri && (
-            <Pressable
-              testID="botao-remover-foto"
-              accessibilityRole="button"
-              onPress={() => setFotoUri(null)}
-              style={styles.botaoRemoverFoto}
-            >
-              <Text style={styles.botaoRemoverFotoTexto}>Remover foto</Text>
-            </Pressable>
-          )}
+          <FotoPerfilCampo
+            fotoUri={fotoUri}
+            nome={formData.nome}
+            onAlterarFoto={setFotoUri}
+            onRemoverFoto={() => setFotoUri(null)}
+            tamanho={108}
+            rotuloBotao="Tirar foto de perfil"
+            rotuloTrocar="Tirar outra foto"
+            avatarTestID="avatar-foto"
+            fotoTestID="foto-medico"
+          />
         </View>
 
         <View style={styles.card}>
@@ -286,66 +224,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingVertical: 22,
     paddingHorizontal: 16,
-  },
-  avatarTouch: {
-    position: 'relative',
-  },
-  fotoAvatar: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    borderWidth: 3,
-    borderColor: colors.mint,
-    backgroundColor: colors.mint,
-  },
-  fotoPlaceholder: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    backgroundColor: colors.mint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-  placeholderIniciais: {
-    fontFamily: fonts.title,
-    fontSize: 36,
-    color: colors.green,
-  },
-  seloCamera: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.green,
-    borderWidth: 2,
-    borderColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  botaoTirarFoto: {
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    marginTop: 8,
-  },
-  botaoTirarFotoTexto: {
-    fontFamily: fonts.bold,
-    fontSize: 15,
-    color: colors.green,
-  },
-  botaoRemoverFoto: {
-    minHeight: 32,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  botaoRemoverFotoTexto: {
-    fontFamily: fonts.medium,
-    fontSize: 13,
-    color: colors.danger,
   },
   card: {
     backgroundColor: colors.white,

@@ -17,8 +17,11 @@ import {
   ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MapView, { Marker, Callout } from 'react-native-maps';
 import Icon, { MiniMap } from '../../components/Icons';
+
+// react-native-maps importa módulos nativos que quebram no navegador (Expo Web).
+const { default: MapView, Marker, Callout } =
+  Platform.OS !== 'web' ? require('react-native-maps') : {};
 import { Botao } from '../../components/Layout';
 import { UNIDADE } from '../../data/mock';
 import {
@@ -148,7 +151,7 @@ export default function MapaClinica({ navigation }) {
   const tempo = km !== null ? estimarTempo(km) : null;
 
   return (
-    <View style={[styles.tela, { paddingTop: Math.max(insets.top, 16) }]}>
+    <View testID="tela-como-chegar" style={[styles.tela, { paddingTop: Math.max(insets.top, 16) }]}>
       {/* Top Header */}
       <View style={styles.header}>
         <Pressable
@@ -247,7 +250,7 @@ export default function MapaClinica({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         {/* Cartão de informações da unidade */}
-        <View style={styles.cardUnidade}>
+        <View testID="endereco-clinica" style={styles.cardUnidade}>
           <View style={styles.cardHeader}>
             <View style={styles.iconeUnidade}>
               <Icon name="mapPin" size={22} color={colors.green} filled />
@@ -322,7 +325,7 @@ export default function MapaClinica({ navigation }) {
 
         {/* Card de Erro de Permissão / GPS */}
         {erro && (
-          <View style={styles.cardErro}>
+          <View testID="mensagem-erro" style={styles.cardErro}>
             <View style={styles.erroHeader}>
               <Icon name="alertTriangle" size={20} color={colors.danger} />
               <Text style={styles.erroTitulo}>
@@ -337,6 +340,7 @@ export default function MapaClinica({ navigation }) {
 
             {podePerguntarDeNovo === true && (
               <Botao
+                testID="botao-permitir-localizacao"
                 titulo="Permitir e tentar novamente"
                 onPress={localizarUsuario}
                 disabled={buscando}
@@ -346,6 +350,7 @@ export default function MapaClinica({ navigation }) {
 
             {podePerguntarDeNovo === false && Platform.OS !== 'web' && (
               <Botao
+                testID="botao-abrir-ajustes"
                 titulo="Abrir ajustes do aparelho"
                 onPress={abrirAjustes}
                 style={styles.botaoErro}
@@ -354,6 +359,7 @@ export default function MapaClinica({ navigation }) {
 
             {podePerguntarDeNovo === null && (
               <Botao
+                testID="botao-tentar-novamente"
                 titulo="Tentar novamente"
                 variante="branco"
                 onPress={localizarUsuario}
@@ -366,16 +372,16 @@ export default function MapaClinica({ navigation }) {
 
         {/* Card de Métricas de Distância e Tempo (Passo 2, Item 13) */}
         {posicao && km !== null && tempo && (
-          <View style={styles.cardMetricas}>
+          <View testID="resultado-distancia" style={styles.cardMetricas}>
             <View style={styles.metricasLinha}>
               <View style={styles.metricaItem}>
                 <Text style={styles.metricaRotulo}>Distância em linha reta</Text>
-                <Text style={styles.metricaValor}>{formatarDistancia(km)}</Text>
+                <Text testID="valor-distancia" style={styles.metricaValor}>{formatarDistancia(km)}</Text>
               </View>
               <View style={styles.divisorVertical} />
               <View style={styles.metricaItem}>
                 <Text style={styles.metricaRotulo}>Tempo estimado</Text>
-                <Text style={styles.metricaTempo}>{tempo.resumo}</Text>
+                <Text testID="valor-tempo" style={styles.metricaTempo}>{tempo.resumo}</Text>
               </View>
             </View>
 

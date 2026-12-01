@@ -1,10 +1,10 @@
 // src/screens/Perfil/Perfil.js
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, Alert } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icons';
 import { Screen } from '../../components/Layout';
-import FotoPerfilCampo from '../../components/FotoPerfilCampo';
+import FotoPerfilCampo, { avisar } from '../../components/FotoPerfilCampo';
 import { PACIENTE } from '../../data/mock';
 import { colors, fonts } from '../../theme';
 import { useApp } from '../../context/AppContext';
@@ -21,7 +21,7 @@ function Item({ titulo, onPress }) {
 export default function Perfil({ navigation }) {
   const insets = useSafeAreaInsets();
   const { logout, bloquearSessao, usuario, fotoPacienteUri, atualizarFotoUsuario } = useApp();
-  const emBreve = (t) => () => Alert.alert(t, 'Em breve.');
+  const emBreve = (t) => () => avisar(t, 'Em breve.');
   const sair = async () => {
     await logout();
   };

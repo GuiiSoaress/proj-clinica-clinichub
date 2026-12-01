@@ -2,7 +2,7 @@
 // Componentes de layout compartilhados: Screen (com barra de abas/rodapé fixo),
 // TabBar, Botao e MedicoAvatar.
 import React from 'react';
-import { View, Text, ScrollView, Pressable, Image, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, Image, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icons';
 import { colors, fonts, shadowBar } from '../theme';
@@ -125,18 +125,25 @@ export function Screen({ navigation, tab, footer, children, contentStyle, scroll
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  flex: { flex: 1 },
+  screen: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+    backgroundColor: colors.bg,
+    ...(Platform.OS === 'web' ? { height: '100%' } : {}),
+  },
+  flex: { flex: 1, minHeight: 0 },
   botao: { height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   botaoTexto: { fontFamily: fonts.bold, fontSize: 17 },
   avatar: { borderRadius: 16, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' },
   avatarImagem: { borderRadius: 16, backgroundColor: colors.mint },
   avatarTexto: { fontFamily: fonts.title, color: colors.green },
-  footer: { position: 'absolute', left: 24, right: 24 },
+  footer: { position: 'absolute', left: 24, right: 24, zIndex: 10 },
   tabBar: {
     position: 'absolute',
     left: 20,
     right: 20,
+    zIndex: 10,
     height: 68,
     backgroundColor: colors.white,
     borderRadius: 24,

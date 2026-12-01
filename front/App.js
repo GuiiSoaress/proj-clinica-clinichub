@@ -1,6 +1,6 @@
 // App.js
 import React, { useEffect, useRef } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -75,6 +75,8 @@ function RootNavigator() {
   };
 
   useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+
     // Passo 2 - Item 5: prepararCanal() para o Android, com importance HIGH
     prepararCanal();
 
@@ -118,7 +120,13 @@ function RootNavigator() {
   return (
     <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
-        screenOptions={{ headerShown: false, cardStyle: { backgroundColor: colors.bg } }}
+        screenOptions={{
+          headerShown: false,
+          cardStyle: {
+            backgroundColor: colors.bg,
+            ...(Platform.OS === 'web' ? { flex: 1, height: '100%', overflow: 'hidden' } : {}),
+          },
+        }}
       >
         {token ? (
           // === ROTAS PRIVADAS (Usuário Logado) ===
@@ -131,7 +139,6 @@ function RootNavigator() {
             <Stack.Screen name="Perfil" component={Perfil} />
             <Stack.Screen name="SinaisVitais" component={SinaisVitais} />
             <Stack.Screen name="ComoChegar" component={MapaClinica} />
-            <Stack.Screen name="MapaClinica" component={MapaClinica} />
             <Stack.Screen name="CadastroEdicaoMedico" component={CadastroEdicaoMedicoScreen} />
             <Stack.Screen name="Notificacoes" component={NotificacoesScreen} />
             <Stack.Screen name="SincronizarAgenda" component={SincronizarAgenda} />

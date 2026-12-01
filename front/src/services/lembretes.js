@@ -7,47 +7,43 @@
 
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { juntarDataHora } from '../regras';
 
-// IMPORTANTE (Expo Go no Android):
-// Importamos módulos específicos de notificação local para evitar acionar
-// a auto-inscrição de Push remoto de expo-notifications no Expo Go.
-import { setNotificationHandler } from 'expo-notifications/build/NotificationsHandler';
-import {
-  addNotificationReceivedListener,
-  addNotificationResponseReceivedListener,
-  getLastNotificationResponseAsync,
-  clearLastNotificationResponseAsync,
-} from 'expo-notifications/build/NotificationsEmitter';
-import {
-  getPermissionsAsync,
-  requestPermissionsAsync,
-} from 'expo-notifications/build/NotificationPermissions';
-import { setNotificationChannelAsync } from 'expo-notifications/build/setNotificationChannelAsync';
-import { scheduleNotificationAsync } from 'expo-notifications/build/scheduleNotificationAsync';
-import { getAllScheduledNotificationsAsync } from 'expo-notifications/build/getAllScheduledNotificationsAsync';
-import { cancelScheduledNotificationAsync } from 'expo-notifications/build/cancelScheduledNotificationAsync';
-import { cancelAllScheduledNotificationsAsync } from 'expo-notifications/build/cancelAllScheduledNotificationsAsync';
-import { getExpoPushTokenAsync } from 'expo-notifications/build/getExpoPushTokenAsync';
-import { AndroidImportance } from 'expo-notifications/build/NotificationChannelManager.types';
-import { SchedulableTriggerInputTypes } from 'expo-notifications/build/Notifications.types';
-
-export const Notifications = {
-  setNotificationHandler,
-  addNotificationReceivedListener,
-  addNotificationResponseReceivedListener,
-  getLastNotificationResponseAsync,
-  clearLastNotificationResponseAsync,
-  getPermissionsAsync,
-  requestPermissionsAsync,
-  setNotificationChannelAsync,
-  scheduleNotificationAsync,
-  getAllScheduledNotificationsAsync,
-  cancelScheduledNotificationAsync,
-  cancelAllScheduledNotificationsAsync,
-  getExpoPushTokenAsync,
-  AndroidImportance,
-  SchedulableTriggerInputTypes,
-};
+// IMPORTANTE (Expo Go no Android e Web):
+// Carregamos os submódulos de notificação local apenas fora da Web para evitar
+// auto-inscrição de Push no Expo Go e avisos/erros de API nativa no navegador.
+export const Notifications =
+  Platform.OS === 'web'
+    ? {
+        setNotificationHandler: () => {},
+        addNotificationReceivedListener: () => ({ remove: () => {} }),
+        addNotificationResponseReceivedListener: () => ({ remove: () => {} }),
+        getLastNotificationResponseAsync: async () => null,
+        clearLastNotificationResponseAsync: async () => {},
+        getPermissionsAsync: async () => ({ status: 'denied', canAskAgain: false }),
+        requestPermissionsAsync: async () => ({ status: 'denied', canAskAgain: false }),
+        setNotificationChannelAsync: async () => null,
+        scheduleNotificationAsync: async () => null,
+        getAllScheduledNotificationsAsync: async () => [],
+        cancelScheduledNotificationAsync: async () => {},
+        cancelAllScheduledNotificationsAsync: async () => {},
+        getExpoPushTokenAsync: async () => ({ data: '' }),
+        AndroidImportance: { HIGH: 4 },
+        SchedulableTriggerInputTypes: { DATE: 'date' },
+      }
+    : {
+        ...require('expo-notifications/build/NotificationsHandler'),
+        ...require('expo-notifications/build/NotificationsEmitter'),
+        ...require('expo-notifications/build/NotificationPermissions'),
+        ...require('expo-notifications/build/setNotificationChannelAsync'),
+        ...require('expo-notifications/build/scheduleNotificationAsync'),
+        ...require('expo-notifications/build/getAllScheduledNotificationsAsync'),
+        ...require('expo-notifications/build/cancelScheduledNotificationAsync'),
+        ...require('expo-notifications/build/cancelAllScheduledNotificationsAsync'),
+        ...require('expo-notifications/build/getExpoPushTokenAsync'),
+        AndroidImportance: require('expo-notifications/build/NotificationChannelManager.types').AndroidImportance,
+        SchedulableTriggerInputTypes: require('expo-notifications/build/Notifications.types').SchedulableTriggerInputTypes,
+      };
 
 export const CANAL_LEMBRETES = 'lembretes-consulta';
 const CHAVE_STORAGE_LEMBRETES = '@clinichub:lembretes';
@@ -144,19 +140,7 @@ async function salvarMapaLembretes(mapa) {
   }
 }
 
-/**
- * Converte data e hora da consulta em um objeto Date válido.
- */
-export function converterParaDataHora(data, hora) {
-  const d = data instanceof Date ? new Date(data.getTime()) : new Date(data);
-  if (hora && typeof hora === 'string') {
-    const partes = hora.split(':');
-    const h = parseInt(partes[0], 10) || 0;
-    const m = parseInt(partes[1], 10) || 0;
-    d.setHours(h, m, 0, 0);
-  }
-  return d;
-}
+export { juntarDataHora as converterParaDataHora };
 
 /**
  * 4. AGENDAR LEMBRETE
@@ -187,7 +171,7 @@ export async function agendarLembrete(consulta, opcoes = {}) {
   }
 
   // 2. Calcula data da consulta e data do lembrete
-  const dataConsulta = converterParaDataHora(consulta.data, consulta.hora);
+  const dataConsulta = juntarDataHora(consulta.data, consulta.hora);
   const minutosAntes = typeof opcoes.minutosAntes === 'number' ? opcoes.minutosAntes : 60;
 
   let dataLembrete = opcoes.dataDisparoCustomizada;

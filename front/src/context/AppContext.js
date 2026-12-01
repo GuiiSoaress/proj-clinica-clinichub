@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import { CONSULTAS_INICIAIS, MEDICOS, UNIDADE } from '../data/mock';
 import { recuperarSessao, limparSessao, salvarSessao } from '../services/sessao';
-import { apiFetch, post, put, del } from '../services/api';
+import { apiFetch, get, post, put, del } from '../services/api';
 import { agendarLembrete, cancelarLembrete, sincronizarLembretes } from '../services/lembretes';
 import { manterRegistroAtualizado } from '../services/push';
 
@@ -23,21 +23,32 @@ export function AppProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [token, setToken] = useState(null);
   const [verificandoSessao, setVerificandoSessao] = useState(true);
-  const [statusPush, setStatusPush] = useState(null);
-
-  /**
-   * Mantém o push token sincronizado com a API a cada abertura/login (Aula 9 - Passo 2 Item 11)
-   */
-  const sincronizarPush = async () => {
-    const res = await manterRegistroAtualizado();
-    setStatusPush(res);
-    return res;
-  };
 
   useEffect(() => {
-    if (token) {
-      sincronizarPush();
-    }
+    if (!token) return undefined;
+    let ativo = true;
+
+    manterRegistroAtualizado();
+
+    // Sincroniza médicos e consultas com a API quando o usuário entra (mantendo mock como fallback offline).
+    Promise.allSettled([get('/medicos'), get('/consultas')]).then(([resMedicos, resConsultas]) => {
+      if (!ativo) return;
+      if (resMedicos.status === 'fulfilled' && Array.isArray(resMedicos.value) && resMedicos.value.length > 0) {
+        setMedicos(resMedicos.value);
+      }
+      if (resConsultas.status === 'fulfilled' && Array.isArray(resConsultas.value) && resConsultas.value.length > 0) {
+        setConsultas(
+          resConsultas.value.map((c) => ({
+            ...c,
+            data: c.data instanceof Date ? c.data : new Date(c.data),
+          }))
+        );
+      }
+    });
+
+    return () => {
+      ativo = false;
+    };
   }, [token]);
 
   // Inicializa a verificação do cofre ao abrir o app:
@@ -129,7 +140,12 @@ export function AppProvider({ children }) {
     let registroSalvo = null;
 
     if (dadosMedico.id) {
-      registroSalvo = { ...dadosMedico };
+      try {
+        registroSalvo = await put(`/medicos/${dadosMedico.id}`, dadosMedico);
+      } catch (err) {
+        console.warn('Não foi possível atualizar médico na API (mantendo local):', err?.message);
+        registroSalvo = { ...dadosMedico };
+      }
       setMedicos((atuais) =>
         atuais.map((m) => (m.id === dadosMedico.id ? { ...m, ...registroSalvo } : m))
       );
@@ -137,10 +153,12 @@ export function AppProvider({ children }) {
         atual && atual.id === dadosMedico.id ? { ...atual, ...registroSalvo } : atual
       );
     } else {
-      registroSalvo = {
-        ...dadosMedico,
-        id: Date.now(),
-      };
+      try {
+        registroSalvo = await post('/medicos', dadosMedico);
+      } catch (err) {
+        console.warn('Não foi possível cadastrar médico na API (mantendo local):', err?.message);
+        registroSalvo = { ...dadosMedico, id: Date.now() };
+      }
       setMedicos((atuais) => [registroSalvo, ...atuais]);
     }
 
@@ -160,19 +178,6 @@ export function AppProvider({ children }) {
     setConsultas(CONSULTAS_INICIAIS);
   };
 
-  /**
-   * Função utilitária que pode ser usada em outras telas:
-   * se qualquer requisição pra API retornar 401 (Token Expirado),
-   * força o logout imediato do usuário.
-   */
-  const forceLogoutIfUnauthorized = async (response) => {
-    if (response.status === 401) {
-      await logout();
-      return true;
-    }
-    return false;
-  };
-
   const value = useMemo(
     () => ({
       usuario,
@@ -182,7 +187,6 @@ export function AppProvider({ children }) {
       logout,
       destrancarSessao,
       bloquearSessao,
-      forceLogoutIfUnauthorized,
       fotoPacienteUri,
       atualizarFotoUsuario,
       medicos,
@@ -230,29 +234,20 @@ export function AppProvider({ children }) {
           console.warn('Não foi possível remarcar consulta na API (mantendo no app local):', err?.message);
         }
 
-        let consultaAtualizada = null;
-        let resultadoLembrete = null;
+        const alvo = consultas.find((c) => c.id === id);
+        if (!alvo) {
+          return { id, consulta: null, lembrete: null };
+        }
 
-        setConsultas((atual) =>
-          atual.map((c) => {
-            if (c.id === id) {
-              consultaAtualizada = { ...c, data, hora };
-              return consultaAtualizada;
-            }
-            return c;
-          })
-        );
+        const consultaAtualizada = { ...alvo, data, hora };
 
         // 2. Chama agendarLembrete de novo com a nova data (Passo 3 - Item 14)
         // Como agendarLembrete cancela o lembrete anterior automaticamente, não acumula avisos.
-        if (consultaAtualizada) {
-          resultadoLembrete = await agendarLembrete(consultaAtualizada, opcoesLembrete);
-          setConsultas((atual) =>
-            atual.map((c) => (c.id === id ? { ...c, lembrete: resultadoLembrete } : c))
-          );
-        }
+        const resultadoLembrete = await agendarLembrete(consultaAtualizada, opcoesLembrete);
+        const consultaFinal = { ...consultaAtualizada, lembrete: resultadoLembrete };
 
-        return { id, consulta: consultaAtualizada, lembrete: resultadoLembrete };
+        setConsultas((atual) => atual.map((c) => (c.id === id ? consultaFinal : c)));
+        return { id, consulta: consultaFinal, lembrete: resultadoLembrete };
       },
 
       cancelar: async (id) => {
@@ -275,15 +270,13 @@ export function AppProvider({ children }) {
       sincronizarLembretesAgenda: async () => {
         return await sincronizarLembretes(consultas);
       },
-      statusPush,
-      sincronizarPush,
       // Guarda na consulta os sinais vitais já gravados no prontuário (Aula 7),
       // para a tela de detalhes exibir o resultado.
       // sinaisVitais: { frequenciaMedia, quantidadeLeituras, origem, registradoEm }
       registrarSinaisVitais: (id, sinaisVitais) =>
         setConsultas((atual) => atual.map((c) => (c.id === id ? { ...c, sinaisVitais } : c))),
     }),
-    [consultas, medicos, medicoSelecionado, usuario, token, verificandoSessao, fotoPacienteUri, statusPush]
+    [consultas, medicos, medicoSelecionado, usuario, token, verificandoSessao, fotoPacienteUri]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

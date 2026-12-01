@@ -13,12 +13,12 @@ Expo SDK 54/58, React Native 0.88, React 19, `@react-navigation/stack`, `react-n
 
 - [App.js](App.js): carrega as fontes, envolve tudo em `SafeAreaProvider` e `AppProvider`. Gerencia navegação condicional por token:
   - Públicas: `LoginBiometrico`, `Login`.
-  - Privadas: `Inicio`, `Agendar`, `Confirmar`, `Confirmada`, `Consultas`, `Perfil`, `SinaisVitais`, `ComoChegar` (alias para `MapaClinica`), `MapaClinica`, `CadastroEdicaoMedico`, `Notificacoes`, `SincronizarAgenda`.
+  - Privadas: `Inicio`, `Agendar`, `Confirmar`, `Confirmada`, `Consultas`, `Perfil`, `SinaisVitais`, `ComoChegar` (renderiza `MapaClinica`), `CadastroEdicaoMedico`, `Notificacoes`, `SincronizarAgenda`.
 - `src/screens/<Tela>/<Tela>.js`:
   - `Login/LoginBiometrico.js` → checa sensor, biometria cadastrada e `obterToken()`; se não houver token salvo redireciona para `Login`, caso contrário oferece desbloqueio biométrico mantendo sempre visível o link "Entrar com e-mail e senha".
   - `Login/Login.js` → autentica via API e salva token no SecureStore.
   - `Inicio`, `Agendar` e `Perfil` são as abas da barra inferior.
-  - `Clinica/MapaClinica.js` (evolução de `ComoChegar.js`, Aula 12) → mapa nativo interativo (`react-native-maps`) na parte superior com marcadores, callout, `initialRegion` e `fitToCoordinates` com `edgePadding`. Painel inferior com endereço selecionável (`selectable`), telefone, horário, cálculo de distância e estimativa de tempo via GPS (`src/services/localizacao.js`), e delegação de rotas para o app nativo (`Linking.openURL`). `ComoChegar.js` mantido como re-export retrocompatível.
+  - `Clinica/MapaClinica.js` (evolução de `ComoChegar.js`, Aula 12) → mapa nativo interativo (`react-native-maps`, carregado apenas fora da Web) na parte superior com marcadores, callout, `initialRegion` e `fitToCoordinates` com `edgePadding`. Painel inferior com endereço selecionável (`selectable`), telefone, horário, cálculo de distância e estimativa de tempo via GPS (`src/services/localizacao.js`), e delegação de rotas para o app nativo (`Linking.openURL`).
   - `Medico/CadastroEdicaoMedicoScreen.js` → cadastro e edição de médico usando `MedicoForm.js` com captura de foto de perfil via câmera.
   - Fluxo de agendamento: `Agendar` → `Confirmar` → `Confirmada` (recebe `route.params.id`).
   - `Consultas` (Minhas Consultas) é aberta pelo Início/Perfil; os cards levam a `Confirmada`. Para o perfil `recepcao`, exibe banner para `SincronizarAgenda`.
@@ -28,14 +28,14 @@ Expo SDK 54/58, React Native 0.88, React 19, `@react-navigation/stack`, `react-n
   - `Perfil` → permite tirar foto de perfil via câmera, bloquear a sessão (para testar desbloqueio biométrico) ou "Sair" (limpa a sessão do cofre e desloga).
 - `src/components/`:
   - `Layout.js`: `Screen` (rolagem, safe area, `tab` para a barra inferior, `footer` para botão fixo), `TabBar`, `Botao` (variantes `primario`, `branco`, `perigo`), `MedicoAvatar` (com suporte a `fotoUri`), `iniciais`.
-  - `MedicoForm.js`: formulário de cadastro/edição de médico com `escolherFoto()` via `expo-image-picker`.
-  - `FotoPerfilCampo.js`: componente reaproveitável para captura e exibição de foto de perfil com câmera.
+  - `MedicoForm.js`: formulário de cadastro/edição de médico usando `FotoPerfilCampo` para foto de perfil.
+  - `FotoPerfilCampo.js`: componente reaproveitável para captura e exibição de foto de perfil com câmera (e helper `avisar`).
   - `Icons.js`: ícones SVG (`<Icon name=... />`, incluindo `heart`, `camera`, `mapPin`, `stethoscope`, `refresh`, `alertTriangle`) e `MiniMap`.
   - `ConsultaCard.js`: card de consulta (variantes `home` e `lista`).
-- `src/context/AppContext.js`: estado global (`consultas`, `medicos`, `medicoSelecionado`, `usuario`, `token`, `agendar`, `cancelar`, `salvarMedico`, `atualizarFotoUsuario`, `destrancarSessao`, `bloquearSessao`, `registrarSinaisVitais`, `login`, `logout`) e helpers de data.
-- `src/regras.js`: regras de negócio em funções puras (validação de login e de médico, telefone E.164, segmentos de SMS, frequência cardíaca, `validarAgendamento`, `filtrarMedicos`). Teste em `src/regras.test.js`.
+- `src/context/AppContext.js`: estado global (`consultas`, `medicos`, `medicoSelecionado`, `usuario`, `token`, `agendar`, `remarcar`, `cancelar`, `salvarMedico`, `atualizarFotoUsuario`, `destrancarSessao`, `bloquearSessao`, `registrarSinaisVitais`, `login`, `logout`) e helpers de data.
+- `src/regras.js`: regras de negócio em funções puras (validação de login e de médico, telefone E.164, segmentos de SMS, frequência cardíaca, `juntarDataHora`, `validarAgendamento`, `filtrarMedicos`). Teste em `src/regras.test.js`.
 - `src/services/`:
-  - `api.js`: `BASE_URL` (`http://localhost:3001`), `apiFetch` (com Bearer token, teto de 10 s e erro `ApiIndisponivel` para rede fora/lenta) e helpers `get`, `post`, `put` e `del`.
+  - `api.js`: `BASE_URL` (`EXPO_PUBLIC_API_URL` ou descoberta automática na porta 3001 com fallback `localhost`), `apiFetch` (com Bearer token, teto de 10 s e erro `ApiIndisponivel` para rede fora/lenta) e helpers `get`, `post`, `put` e `del` via `requisitarJson`.
   - `camera.js`: `tirarFoto()` e `CameraPermissaoNegada`; única porta para `expo-image-picker` (usada por `MedicoForm` e `FotoPerfilCampo`).
   - `processamento.js`: detecção de conflitos da agenda (`conflita`, `detectarConflitosIngenuo`, `detectarConflitosOrdenado`, `cederAVez`, `criarSinalDeCancelamento`, `processarEmFatias`, `detectarConflitos`).
 - `src/hooks/`:

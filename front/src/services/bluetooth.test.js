@@ -1,9 +1,8 @@
 // src/services/bluetooth.test.js
 // Decodificação do dado do monitor cardíaco (Aula 7): função pura, sem hardware.
-import { Buffer } from 'buffer';
 import { decodificarFrequencia } from './bluetooth';
 
-const base64 = (bytes) => Buffer.from(bytes).toString('base64');
+const base64 = (bytes) => btoa(String.fromCharCode(...bytes));
 
 describe('decodificação da frequência cardíaca (0x2A37)', () => {
   it('lê o valor em 8 bits quando o bit 0 das flags é 0', () => {

@@ -18,11 +18,12 @@ function descobrirHostApi() {
     if (host) return host;
   }
 
-  return '10.110.12.49';
+  return 'localhost';
 }
 
-const HOST_API = descobrirHostApi();
-const BASE_URL = `http://${HOST_API}:3001`;
+const BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||
+  `http://${descobrirHostApi()}:3001`;
 
 // Teto de espera por resposta da API. Sem ele, uma API lenta deixava a tela
 // presa em "Entrando..."/"Carregando..." para sempre (bug encontrado na Aula 14).
@@ -96,14 +97,12 @@ export async function apiFetch(endpoint, options = {}) {
   }
 }
 
-/**
- * Atalho para GET autenticado (usa o apiFetch, então já leva o token).
- * Lança um Error com a mensagem da API quando a resposta não é 2xx.
- */
-export async function get(endpoint) {
-  const response = await apiFetch(endpoint, {
-    method: 'GET',
-  });
+async function requisitarJson(method, endpoint, corpo) {
+  const options = { method };
+  if (corpo !== undefined) {
+    options.body = JSON.stringify(corpo);
+  }
+  const response = await apiFetch(endpoint, options);
 
   let dados = null;
   try {
@@ -120,79 +119,9 @@ export async function get(endpoint) {
   return dados;
 }
 
-/**
- * Atalho para POST com corpo JSON (usa o apiFetch, então já leva o token).
- * Lança um Error com a mensagem da API quando a resposta não é 2xx.
- * @param {string} endpoint - Caminho da rota (ex.: '/sinais-vitais').
- * @param {object} corpo - Objeto que será enviado como JSON.
- * @returns {Promise<object|null>} Corpo da resposta já convertido.
- */
-export async function post(endpoint, corpo) {
-  const response = await apiFetch(endpoint, {
-    method: 'POST',
-    body: JSON.stringify(corpo),
-  });
-
-  let dados = null;
-  try {
-    dados = await response.json();
-  } catch (e) {
-    // Resposta sem corpo JSON: segue com null.
-  }
-
-  if (!response.ok) {
-    const erro = new Error(dados?.erro || `Erro HTTP ${response.status}`);
-    erro.status = response.status;
-    throw erro;
-  }
-  return dados;
-}
-
-/**
- * Atalho para PUT com corpo JSON.
- */
-export async function put(endpoint, corpo) {
-  const response = await apiFetch(endpoint, {
-    method: 'PUT',
-    body: JSON.stringify(corpo),
-  });
-
-  let dados = null;
-  try {
-    dados = await response.json();
-  } catch (e) {
-    // Resposta sem corpo JSON: segue com null.
-  }
-
-  if (!response.ok) {
-    const erro = new Error(dados?.erro || `Erro HTTP ${response.status}`);
-    erro.status = response.status;
-    throw erro;
-  }
-  return dados;
-}
-
-/**
- * Atalho para DELETE (ex.: cancelar consulta na API).
- */
-export async function del(endpoint) {
-  const response = await apiFetch(endpoint, {
-    method: 'DELETE',
-  });
-
-  let dados = null;
-  try {
-    dados = await response.json();
-  } catch (e) {
-    // Resposta sem corpo JSON: segue com null.
-  }
-
-  if (!response.ok) {
-    const erro = new Error(dados?.erro || `Erro HTTP ${response.status}`);
-    erro.status = response.status;
-    throw erro;
-  }
-  return dados;
-}
+export const get = (endpoint) => requisitarJson('GET', endpoint);
+export const post = (endpoint, corpo) => requisitarJson('POST', endpoint, corpo);
+export const put = (endpoint, corpo) => requisitarJson('PUT', endpoint, corpo);
+export const del = (endpoint) => requisitarJson('DELETE', endpoint);
 
 export default BASE_URL;
