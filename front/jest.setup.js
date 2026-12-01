@@ -39,3 +39,18 @@ jest.mock('expo-font', () => ({
   loadAsync: jest.fn(async () => {}),
   isLoaded: () => true,
 }));
+
+// Mapas: sem componente nativo em ambiente de teste; simula MapView e marcadores.
+jest.mock('react-native-maps', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const MockMapView = React.forwardRef(({ children, ...props }, ref) => {
+    React.useImperativeHandle(ref, () => ({
+      fitToCoordinates: jest.fn(),
+      animateToRegion: jest.fn(),
+    }));
+    return React.createElement(View, props, children);
+  });
+  const MockComp = ({ children, ...props }) => React.createElement(View, props, children);
+  return { __esModule: true, default: MockMapView, Marker: MockComp, Callout: MockComp };
+});

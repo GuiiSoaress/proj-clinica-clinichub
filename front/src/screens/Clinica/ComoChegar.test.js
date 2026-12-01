@@ -5,7 +5,7 @@
 // Testes de ERRO primeiro; o caminho feliz fica por último.
 import { Linking } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
-import ComoChegar from './ComoChegar';
+import ComoChegar from './MapaClinica';
 import { obterPosicaoAtual, PermissaoNegada } from '../../services/localizacao';
 
 jest.mock('../../services/localizacao', () => ({

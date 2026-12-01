@@ -131,7 +131,6 @@ function RootNavigator() {
             <Stack.Screen name="Perfil" component={Perfil} />
             <Stack.Screen name="SinaisVitais" component={SinaisVitais} />
             <Stack.Screen name="ComoChegar" component={MapaClinica} />
-            <Stack.Screen name="MapaClinica" component={MapaClinica} />
             <Stack.Screen name="CadastroEdicaoMedico" component={CadastroEdicaoMedicoScreen} />
             <Stack.Screen name="Notificacoes" component={NotificacoesScreen} />
             <Stack.Screen name="SincronizarAgenda" component={SincronizarAgenda} />
