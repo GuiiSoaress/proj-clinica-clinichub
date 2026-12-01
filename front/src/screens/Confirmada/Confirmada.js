@@ -37,64 +37,7 @@ export default function Confirmada({ navigation, route }) {
   const lembreteInfo = route.params?.lembrete || consulta.lembrete;
 
   return (
-    <Screen
-      navigation={navigation}
-      testID="tela-confirmada"
-      footer={
-        <View style={{ gap: 10 }}>
-          <Botao testID="botao-minhas-consultas" titulo="Minhas Consultas" onPress={() => navigation.navigate('Consultas')} />
-          {!cancelada && (
-            <Botao
-              testID="botao-remarcar"
-              titulo="Remarcar Consulta"
-              variante="branco"
-              onPress={() => navigation.navigate('Confirmar', { remarcarId: consulta.id })}
-            />
-          )}
-          <Botao testID="botao-fechar" titulo="Fechar" variante="branco" onPress={() => navigation.navigate('Inicio')} />
-          {!cancelada && !confirmandoCancelamento && (
-            <Botao
-              testID="botao-cancelar"
-              titulo="Cancelar Consulta"
-              variante="perigo"
-              onPress={() => setConfirmandoCancelamento(true)}
-            />
-          )}
-          {!cancelada && confirmandoCancelamento && (
-            <View testID="confirmacao-cancelamento" style={styles.confirmacao}>
-              <Text style={styles.confirmacaoTexto}>
-                Cancelar a consulta de {formatarData(consulta.data)} às {consulta.hora}? O lembrete
-                no aparelho também será cancelado.
-              </Text>
-              <Botao
-                testID="botao-confirmar-cancelamento"
-                titulo={cancelando ? 'Cancelando...' : 'Sim, cancelar'}
-                variante="perigo"
-                disabled={cancelando}
-                onPress={async () => {
-                  setCancelando(true);
-                  try {
-                    await cancelar(consulta.id);
-                    navigation.navigate('Consultas');
-                  } finally {
-                    setCancelando(false);
-                    setConfirmandoCancelamento(false);
-                  }
-                }}
-              />
-              <Botao
-                testID="botao-manter-consulta"
-                titulo="Não, manter consulta"
-                variante="branco"
-                disabled={cancelando}
-                onPress={() => setConfirmandoCancelamento(false)}
-              />
-            </View>
-          )}
-        </View>
-      }
-      contentStyle={{ paddingBottom: confirmandoCancelamento ? 460 : 320 }}
-    >
+    <Screen navigation={navigation} testID="tela-confirmada">
       <View style={styles.topo}>
         <View style={[styles.selo, cancelada && { backgroundColor: colors.danger }]}>
           <Icon name="check" size={52} color={colors.white} />
@@ -178,6 +121,58 @@ export default function Confirmada({ navigation, route }) {
           />
         </View>
       )}
+
+      <View style={styles.acoes}>
+        <Botao testID="botao-minhas-consultas" titulo="Minhas Consultas" onPress={() => navigation.navigate('Consultas')} />
+        {!cancelada && (
+          <Botao
+            testID="botao-remarcar"
+            titulo="Remarcar Consulta"
+            variante="branco"
+            onPress={() => navigation.navigate('Confirmar', { remarcarId: consulta.id })}
+          />
+        )}
+        <Botao testID="botao-fechar" titulo="Fechar" variante="branco" onPress={() => navigation.navigate('Inicio')} />
+        {!cancelada && !confirmandoCancelamento && (
+          <Botao
+            testID="botao-cancelar"
+            titulo="Cancelar Consulta"
+            variante="perigo"
+            onPress={() => setConfirmandoCancelamento(true)}
+          />
+        )}
+        {!cancelada && confirmandoCancelamento && (
+          <View testID="confirmacao-cancelamento" style={styles.confirmacao}>
+            <Text style={styles.confirmacaoTexto}>
+              Cancelar a consulta de {formatarData(consulta.data)} às {consulta.hora}? O lembrete
+              no aparelho também será cancelado.
+            </Text>
+            <Botao
+              testID="botao-confirmar-cancelamento"
+              titulo={cancelando ? 'Cancelando...' : 'Sim, cancelar'}
+              variante="perigo"
+              disabled={cancelando}
+              onPress={async () => {
+                setCancelando(true);
+                try {
+                  await cancelar(consulta.id);
+                  navigation.navigate('Consultas');
+                } finally {
+                  setCancelando(false);
+                  setConfirmandoCancelamento(false);
+                }
+              }}
+            />
+            <Botao
+              testID="botao-manter-consulta"
+              titulo="Não, manter consulta"
+              variante="branco"
+              disabled={cancelando}
+              onPress={() => setConfirmandoCancelamento(false)}
+            />
+          </View>
+        )}
+      </View>
     </Screen>
   );
 }
@@ -198,6 +193,7 @@ const styles = StyleSheet.create({
   vitaisTexto: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
   vitaisValor: { fontFamily: fonts.bold, color: colors.ink },
   botaoContorno: { borderWidth: 1, borderColor: colors.border },
+  acoes: { marginTop: 24, marginHorizontal: 24, gap: 10 },
   confirmacao: { gap: 10, backgroundColor: colors.white, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.danger },
   confirmacaoTexto: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink, lineHeight: 20 },
   cardLembrete: {
