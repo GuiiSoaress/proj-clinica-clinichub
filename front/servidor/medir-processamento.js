@@ -3,9 +3,9 @@
 // Compara a versão ingênua O(n²), a versão otimizada com Map + ordenação e
 // a versão cooperativa fatiada (tamanhos 100, 500 e 5000), além de validar o cancelamento.
 
-const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { gerarAgendaClinica } = require('./gerar-agenda-clinica');
 
 function normalizarPares(conflitos) {
   return conflitos
@@ -22,14 +22,7 @@ function conjuntosIguais(a, b) {
 }
 
 async function main() {
-  const caminhoDb = path.join(__dirname, '..', 'mockup', 'db_clinica.json');
-  const db = JSON.parse(fs.readFileSync(caminhoDb, 'utf8'));
-  const consultas = db.consultas || [];
-
-  if (consultas.length < 2000) {
-    console.error(`Volume insuficiente (${consultas.length}). Rode gerar-agenda-clinica.js primeiro.`);
-    process.exit(1);
-  }
+  const consultas = gerarAgendaClinica({ total: 4000 });
 
   const caminhoModulo = path.join(__dirname, '..', 'src', 'services', 'processamento.js');
   const {

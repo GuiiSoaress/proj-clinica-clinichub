@@ -50,12 +50,12 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 // Formato Heart Rate Measurement (0x2A37): o bit 0 do primeiro byte (flags)
 // indica se o valor vem em 8 bits (byte 1) ou 16 bits little-endian (bytes 1-2).
 export function decodificarFrequencia(valorBase64) {
-  const { Buffer } = require('buffer');
-  const bytes = Buffer.from(valorBase64, 'base64');
-  if (bytes.length < 2) return null;
+  const binario = atob(valorBase64);
+  if (binario.length < 2) return null;
+  const bytes = Uint8Array.from(binario, (c) => c.charCodeAt(0));
   const formato16bits = (bytes[0] & 0x01) === 1;
   if (formato16bits) {
-    return bytes.length >= 3 ? bytes.readUInt16LE(1) : null;
+    return bytes.length >= 3 ? bytes[1] | (bytes[2] << 8) : null;
   }
   return bytes[1];
 }
