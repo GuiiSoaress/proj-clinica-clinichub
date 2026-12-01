@@ -10,7 +10,7 @@ import Icon from './Icons';
 import { iniciais } from './Layout';
 import { colors, fonts } from '../theme';
 
-function avisar(titulo, mensagem) {
+export function avisar(titulo, mensagem) {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     window.alert(`${titulo}\n\n${mensagem}`);
   } else {
@@ -42,8 +42,12 @@ export default function FotoPerfilCampo({
   fotoUri,
   nome,
   onAlterarFoto,
+  onRemoverFoto,
   tamanho = 96,
   rotuloBotao = 'Tirar foto',
+  rotuloTrocar = 'Trocar foto',
+  avatarTestID,
+  fotoTestID,
   claro = false,
 }) {
   const aoTocar = async () => {
@@ -60,6 +64,7 @@ export default function FotoPerfilCampo({
   return (
     <View style={styles.container}>
       <Pressable
+        testID={avatarTestID}
         accessibilityRole="button"
         accessibilityLabel={rotuloBotao}
         onPress={aoTocar}
@@ -67,6 +72,7 @@ export default function FotoPerfilCampo({
       >
         {fotoUri ? (
           <Image
+            testID={fotoTestID}
             source={{ uri: fotoUri }}
             style={[
               styles.imagem,
@@ -116,9 +122,20 @@ export default function FotoPerfilCampo({
 
       <Pressable testID="botao-tirar-foto" accessibilityRole="button" onPress={aoTocar} style={styles.botaoTextoTouch}>
         <Text style={[styles.botaoTexto, claro && { color: colors.heroText }]}>
-          {fotoUri ? 'Trocar foto' : rotuloBotao}
+          {fotoUri ? rotuloTrocar : rotuloBotao}
         </Text>
       </Pressable>
+
+      {fotoUri && onRemoverFoto && (
+        <Pressable
+          testID="botao-remover-foto"
+          accessibilityRole="button"
+          onPress={onRemoverFoto}
+          style={styles.botaoRemoverTouch}
+        >
+          <Text style={styles.botaoRemoverTexto}>Remover foto</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -165,5 +182,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 13,
     color: colors.green,
+  },
+  botaoRemoverTouch: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  botaoRemoverTexto: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    color: colors.danger,
   },
 });

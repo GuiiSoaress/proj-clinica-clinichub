@@ -7,6 +7,7 @@
 
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { juntarDataHora } from '../regras';
 
 // IMPORTANTE (Expo Go no Android):
 // Importamos módulos específicos de notificação local para evitar acionar
@@ -144,19 +145,7 @@ async function salvarMapaLembretes(mapa) {
   }
 }
 
-/**
- * Converte data e hora da consulta em um objeto Date válido.
- */
-export function converterParaDataHora(data, hora) {
-  const d = data instanceof Date ? new Date(data.getTime()) : new Date(data);
-  if (hora && typeof hora === 'string') {
-    const partes = hora.split(':');
-    const h = parseInt(partes[0], 10) || 0;
-    const m = parseInt(partes[1], 10) || 0;
-    d.setHours(h, m, 0, 0);
-  }
-  return d;
-}
+export { juntarDataHora as converterParaDataHora };
 
 /**
  * 4. AGENDAR LEMBRETE
@@ -187,7 +176,7 @@ export async function agendarLembrete(consulta, opcoes = {}) {
   }
 
   // 2. Calcula data da consulta e data do lembrete
-  const dataConsulta = converterParaDataHora(consulta.data, consulta.hora);
+  const dataConsulta = juntarDataHora(consulta.data, consulta.hora);
   const minutosAntes = typeof opcoes.minutosAntes === 'number' ? opcoes.minutosAntes : 60;
 
   let dataLembrete = opcoes.dataDisparoCustomizada;

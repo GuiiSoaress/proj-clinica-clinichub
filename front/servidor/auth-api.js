@@ -35,10 +35,14 @@ const USUARIOS = [
 ];
 
 const MEDICOS = [
-  { id: 1, nome: 'João de Oliveira', especialidade: 'Cardiologista', crm: '12345/MG' },
-  { id: 2, nome: 'Antônio de Oliveira', especialidade: 'Pediatra', crm: '23456/MG' },
-  { id: 3, nome: 'Maria da Silva', especialidade: 'Dermatologista', crm: '34567/SP' },
-  { id: 4, nome: 'Beatriz Souza', especialidade: 'Ginecologista', crm: '45678/RJ' },
+  { id: 1, nome: 'Dra Camila Rocha', especialidade: 'Cardiologia', crm: '513115-SP' },
+  { id: 2, nome: 'Dr Roberto Mendes', especialidade: 'Cardiologia', crm: '402887-SP' },
+  { id: 3, nome: 'Dra Ana Lima', especialidade: 'Cardiologia', crm: '377210-SP' },
+  { id: 4, nome: 'Dra Beatriz Souza', especialidade: 'Ginecologia', crm: '298114-SP' },
+  { id: 5, nome: 'Dr Carlos Santos', especialidade: 'Pneumologia', crm: '310552-SP' },
+  { id: 6, nome: 'Dr João de Oliveira', especialidade: 'Clínico Geral', crm: '120934-SP' },
+  { id: 7, nome: 'Dr Paulo Ferraz', especialidade: 'Urologia', crm: '445871-SP' },
+  { id: 8, nome: 'Dra Helena Duarte', especialidade: 'Dermatologia', crm: '267300-SP' },
 ];
 
 // Tokens validos, em memoria: token -> id do usuario.
@@ -171,6 +175,46 @@ const servidor = http.createServer(async (req, res) => {
       return json(res, 200, { id: usuario.id, nome: usuario.nome, perfil: usuario.perfil });
     }
     return json(res, 200, MEDICOS);
+  }
+
+  if (req.method === 'POST' && req.url === '/medicos') {
+    const usuario = usuarioDoToken(req);
+    if (!usuario) return json(res, 401, { erro: 'Token ausente ou inválido.' });
+    const corpo = await lerCorpo(req);
+    if (!corpo?.nome || !corpo?.especialidade || !corpo?.crm) {
+      return json(res, 400, { erro: 'Informe nome, especialidade e CRM.' });
+    }
+    const novo = {
+      id: Date.now(),
+      nome: String(corpo.nome).trim(),
+      especialidade: String(corpo.especialidade).trim(),
+      crm: String(corpo.crm).trim(),
+      ...(corpo.email ? { email: String(corpo.email).trim() } : {}),
+      ...(corpo.telefone ? { telefone: String(corpo.telefone).trim() } : {}),
+      ...(corpo.fotoUri ? { fotoUri: corpo.fotoUri } : {}),
+    };
+    MEDICOS.unshift(novo);
+    return json(res, 201, novo);
+  }
+
+  if (req.url.startsWith('/medicos/') && req.method === 'PUT') {
+    const usuario = usuarioDoToken(req);
+    if (!usuario) return json(res, 401, { erro: 'Token ausente ou inválido.' });
+    const id = req.url.split('/')[2];
+    const index = MEDICOS.findIndex((m) => String(m.id) === String(id));
+    if (index === -1) return json(res, 404, { erro: 'Médico não encontrado.' });
+    const corpo = await lerCorpo(req);
+    if (!corpo) return json(res, 400, { erro: 'Corpo da requisição inválido.' });
+    MEDICOS[index] = {
+      ...MEDICOS[index],
+      ...(corpo.nome ? { nome: String(corpo.nome).trim() } : {}),
+      ...(corpo.especialidade ? { especialidade: String(corpo.especialidade).trim() } : {}),
+      ...(corpo.crm ? { crm: String(corpo.crm).trim() } : {}),
+      email: corpo.email ?? MEDICOS[index].email,
+      telefone: corpo.telefone ?? MEDICOS[index].telefone,
+      fotoUri: corpo.fotoUri !== undefined ? corpo.fotoUri : MEDICOS[index].fotoUri,
+    };
+    return json(res, 200, MEDICOS[index]);
   }
 
   // ------------------------------------------------- SINAIS VITAIS (Aula 7)
