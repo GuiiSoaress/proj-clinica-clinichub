@@ -55,7 +55,7 @@ alguns destes itens.
 - [x] Processamento multithread para tarefas pesadas não travarem a interface (Aula 10)
 - [ ] Sincronização da agenda em segundo plano (tarefa/serviço background)
 - [x] Mapa exibindo a localização da clínica dentro do aplicativo (Aula 12)
-- [ ] Confirmação/cancelamento de consulta enviado por SMS
+- [x] Confirmação/cancelamento de consulta enviado por SMS (Aula 13)
 - [x] Funcionalidade de agendamento de consultas (paciente)
 - [x] Funcionalidade de listagem das consultas agendadas
 - [x] Funcionalidade de cancelamento de consulta

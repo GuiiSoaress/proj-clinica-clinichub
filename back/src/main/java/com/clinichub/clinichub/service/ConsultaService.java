@@ -35,6 +35,7 @@ public class ConsultaService {
     private final MedicoRepository medicoRepository;
     private final PacienteRepository pacienteRepository;
     private final SinalVitalRepository sinalVitalRepository;
+    private final SmsService smsService;
     private final List<ValidadorAgendamentoDeConsulta> validadoresAgendamento;
     private final List<ValidadorCancelamentoDeConsulta> validadoresCancelamento;
 
@@ -45,7 +46,18 @@ public class ConsultaService {
             List<ValidadorAgendamentoDeConsulta> validadoresAgendamento,
             List<ValidadorCancelamentoDeConsulta> validadoresCancelamento
     ) {
-        this(consultaRepository, medicoRepository, pacienteRepository, null, validadoresAgendamento, validadoresCancelamento);
+        this(consultaRepository, medicoRepository, pacienteRepository, null, null, validadoresAgendamento, validadoresCancelamento);
+    }
+
+    ConsultaService(
+            ConsultaRepository consultaRepository,
+            MedicoRepository medicoRepository,
+            PacienteRepository pacienteRepository,
+            SinalVitalRepository sinalVitalRepository,
+            List<ValidadorAgendamentoDeConsulta> validadoresAgendamento,
+            List<ValidadorCancelamentoDeConsulta> validadoresCancelamento
+    ) {
+        this(consultaRepository, medicoRepository, pacienteRepository, sinalVitalRepository, null, validadoresAgendamento, validadoresCancelamento);
     }
 
     @Autowired
@@ -54,6 +66,7 @@ public class ConsultaService {
             MedicoRepository medicoRepository,
             PacienteRepository pacienteRepository,
             SinalVitalRepository sinalVitalRepository,
+            SmsService smsService,
             List<ValidadorAgendamentoDeConsulta> validadoresAgendamento,
             List<ValidadorCancelamentoDeConsulta> validadoresCancelamento
     ) {
@@ -61,6 +74,7 @@ public class ConsultaService {
         this.medicoRepository = medicoRepository;
         this.pacienteRepository = pacienteRepository;
         this.sinalVitalRepository = sinalVitalRepository;
+        this.smsService = smsService;
         this.validadoresAgendamento = validadoresAgendamento;
         this.validadoresCancelamento = validadoresCancelamento;
     }
@@ -200,6 +214,9 @@ public class ConsultaService {
         }
 
         consulta.remarcar(novaData);
+        if (smsService != null && consulta.getPaciente() != null) {
+            smsService.notificarSilenciosamente(consulta.getPaciente().getTelefone(), "remarcacao", novaData);
+        }
         return detalhar(consulta);
     }
 
@@ -245,6 +262,10 @@ public class ConsultaService {
                             : MotivoCancelamento.PACIENTE_DESISTIU;
         }
         consulta.cancelar(motivo);
+        if (smsService != null && consulta.getPaciente() != null && temUsuario(usuario)
+                && (usuario.getPerfil() == PerfilUsuario.MEDICO || usuario.getPerfil() == PerfilUsuario.RECEPCAO)) {
+            smsService.notificarSilenciosamente(consulta.getPaciente().getTelefone(), "cancelamento", consulta.getData());
+        }
     }
 
     private static boolean temUsuario(Usuario usuario) {

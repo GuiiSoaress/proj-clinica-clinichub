@@ -13,13 +13,14 @@ public record DadosDetalhamentoConsulta(
     Especialidade especialidade,
     Long idPaciente,
     String pacienteNome,
+    String pacienteTelefone,
     LocalDateTime data,
     String status,
     MotivoCancelamento motivoCancelamento,
     DadosSinalVitalResumo sinaisVitais
 ) {
     public DadosDetalhamentoConsulta(Long id, Long idMedico, Long idPaciente, LocalDateTime data) {
-        this(id, idMedico, null, null, idPaciente, null, data, "proxima", null, null);
+        this(id, idMedico, null, null, idPaciente, null, null, data, "proxima", null, null);
     }
 
     public DadosDetalhamentoConsulta(Consulta consulta) {
@@ -34,6 +35,7 @@ public record DadosDetalhamentoConsulta(
             consulta.getMedico().getEspecialidade(),
             consulta.getPaciente().getId(),
             consulta.getPaciente().getNome(),
+            consulta.getPaciente().getTelefone(),
             consulta.getData(),
             calcularStatus(consulta),
             consulta.getMotivoCancelamento(),

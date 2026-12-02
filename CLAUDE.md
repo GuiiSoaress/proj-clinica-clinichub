@@ -52,7 +52,8 @@ Os ADRs são do squad "Clinic Hub", datados de 03/09/2026. Todos seguem o mesmo 
 - **Notificações Locais e Push (Aulas 8 e 9):** gerenciador de lembretes locais `lembretes.js` + push service `push.js` com persistência de token (`POST /dispositivos`) e navegação condicional ao tocar no lembrete.
 - **Multithreading (Aula 10):** detecção de conflitos de agenda cooperativa em fatias sem travar a interface (`processamento.js` e `useTarefaPesada.js`).
 - **Mapas (Aula 12):** tela `MapaClinica.js` (`react-native-maps`), initialRegion, fitToCoordinates com edgePadding, pinColor, acessibilidade via leitor de tela (`accessibilityLabel`, `selectable`) e delegação de rotas para o app nativo via deep linking (`geo:` / `maps:`).
-- **Não iniciado:** sincronização em background (Aula 11), SMS automático via gateway (Aula 13), testes E2E em aparelho (Aula 14).
+- **SMS (Aula 13):** `front/src/services/sms.js` com os dois caminhos separados (`expo-sms` no aparelho e `POST /consultas/{id}/sms` via backend Spring Boot `SmsService`/`SmsController` -> gateway Node `front/servidor/gateway-sms*.js` na porta `3002`), tela `EnviarSms.js` com contador/segmentos e aviso LGPD, mais envio automático pelo backend no cancelamento pela clínica e na remarcação.
+- **Não iniciado:** sincronização em background (Aula 11 — cortado na Matriz `Docs/A13_05_Matriz_Consolidacao_Recursos.md`), testes E2E em aparelho (Aula 14).
 
 ## Comandos
 

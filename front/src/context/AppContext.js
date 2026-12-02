@@ -39,6 +39,7 @@ function normalizarConsulta(c) {
     especialidade: rotuloEspecialidade(c.especialidade),
     idPaciente: c.idPaciente,
     paciente: c.pacienteNome || c.paciente || `Paciente #${c.idPaciente}`,
+    pacienteTelefone: c.pacienteTelefone || null,
     data,
     hora,
     unidade: c.unidade || UNIDADE.nome,
