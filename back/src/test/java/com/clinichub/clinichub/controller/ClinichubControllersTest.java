@@ -3,6 +3,7 @@ package com.clinichub.clinichub.controller;
 import static org.hamcrest.Matchers.endsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,10 +45,12 @@ import com.clinichub.clinichub.infra.security.TokenService;
 import com.clinichub.clinichub.model.dto.DadosAgendamentoConsulta;
 import com.clinichub.clinichub.model.dto.DadosCancelamentoConsulta;
 import com.clinichub.clinichub.model.dto.DadosDetalhamentoConsulta;
+import com.clinichub.clinichub.model.entity.Consulta;
 import com.clinichub.clinichub.model.entity.Endereco;
 import com.clinichub.clinichub.model.entity.Medico;
 import com.clinichub.clinichub.model.entity.Paciente;
 import com.clinichub.clinichub.model.entity.Usuario;
+import com.clinichub.clinichub.repository.ConsultaRepository;
 import com.clinichub.clinichub.repository.MedicoRepository;
 import com.clinichub.clinichub.repository.PacienteRepository;
 import com.clinichub.clinichub.repository.UsuarioRepository;
@@ -60,6 +63,9 @@ class ClinichubControllersTest {
 
     @Mock
     private MedicoRepository medicoRepository;
+
+    @Mock
+    private ConsultaRepository consultaRepository;
 
     @Mock
     private PacienteRepository pacienteRepository;
@@ -80,7 +86,7 @@ class ClinichubControllersTest {
 
     @BeforeEach
     void setUp() {
-        var medicoController = new MedicoController(medicoRepository);
+        var medicoController = new MedicoController(medicoRepository, consultaRepository);
         var pacienteController = new PacienteController(pacienteRepository);
         var consultaController = new ConsultaController(consultaService);
         var autenticacaoController = new AutenticacaoController(authenticationManager, tokenService, usuarioRepository);
@@ -275,7 +281,7 @@ class ClinichubControllersTest {
     @Test
     void deveAgendarConsultaComSucessoERetornar200() throws Exception {
         var data = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
-        when(consultaService.agendar(any(DadosAgendamentoConsulta.class)))
+        when(consultaService.agendar(any(DadosAgendamentoConsulta.class), any()))
                 .thenReturn(new DadosDetalhamentoConsulta(1L, 2L, 3L, data));
 
         var json = """
@@ -298,7 +304,7 @@ class ClinichubControllersTest {
     @Test
     void deveRetornar400QuandoAgendamentoViolarRegraDeNegocio() throws Exception {
         var data = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
-        when(consultaService.agendar(any(DadosAgendamentoConsulta.class)))
+        when(consultaService.agendar(any(DadosAgendamentoConsulta.class), any()))
                 .thenThrow(new ValidacaoException("Consulta fora do horário de funcionamento da clínica!"));
 
         var json = """
@@ -318,7 +324,7 @@ class ClinichubControllersTest {
 
     @Test
     void deveCancelarConsultaComSucessoERetornar204() throws Exception {
-        doNothing().when(consultaService).cancelar(any(DadosCancelamentoConsulta.class));
+        doNothing().when(consultaService).cancelar(any(DadosCancelamentoConsulta.class), any());
 
         var json = """
                 {
@@ -332,7 +338,31 @@ class ClinichubControllersTest {
                         .content(json))
                 .andExpect(status().isNoContent());
 
-        verify(consultaService).cancelar(new DadosCancelamentoConsulta(1L, MotivoCancelamento.PACIENTE_DESISTIU));
+        verify(consultaService).cancelar(eq(new DadosCancelamentoConsulta(1L, MotivoCancelamento.PACIENTE_DESISTIU)), any());
+    }
+
+    @Test
+    void deveRetornarHorariosDisponiveisExcluindoOcupados() throws Exception {
+        var segunda = LocalDateTime.now().plusDays(7);
+        while (segunda.getDayOfWeek().getValue() != 1) {
+            segunda = segunda.plusDays(1);
+        }
+        var dataStr = segunda.toLocalDate().toString();
+        var ocupada = segunda.withHour(10).withMinute(0).withSecond(0).withNano(0);
+        var medico = new Medico(1L, "Dra Camila", "c@c.com", "11999", "513115",
+                Especialidade.CARDIOLOGIA, enderecoExemplo(), true);
+        var paciente = new Paciente(1L, "Guilherme", "p@p.com", "11888", "111.111.111-11",
+                enderecoExemplo(), true);
+
+        when(medicoRepository.findAtivoById(1L)).thenReturn(true);
+        when(consultaRepository.findAllByMedicoIdAndDataBetweenAndMotivoCancelamentoIsNull(any(), any(), any()))
+                .thenReturn(List.of(new Consulta(1L, medico, paciente, ocupada, null)));
+
+        mockMvc.perform(get("/medicos/1/horarios").param("data", dataStr))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.medicoId").value(1L))
+                .andExpect(jsonPath("$.ocupados[0]").value("10:00"))
+                .andExpect(jsonPath("$.disponiveis[0]").value("07:00"));
     }
 
     @Test

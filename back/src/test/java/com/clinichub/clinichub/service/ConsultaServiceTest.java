@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.clinichub.clinichub.enums.Especialidade;
 import com.clinichub.clinichub.enums.MotivoCancelamento;
+import com.clinichub.clinichub.enums.PerfilUsuario;
 import com.clinichub.clinichub.infra.exception.ValidacaoException;
 import com.clinichub.clinichub.model.dto.DadosAgendamentoConsulta;
 import com.clinichub.clinichub.model.dto.DadosCancelamentoConsulta;
@@ -31,6 +32,8 @@ import com.clinichub.clinichub.model.entity.Consulta;
 import com.clinichub.clinichub.model.entity.Endereco;
 import com.clinichub.clinichub.model.entity.Medico;
 import com.clinichub.clinichub.model.entity.Paciente;
+import com.clinichub.clinichub.model.entity.Usuario;
+import org.springframework.security.access.AccessDeniedException;
 import com.clinichub.clinichub.repository.ConsultaRepository;
 import com.clinichub.clinichub.repository.MedicoRepository;
 import com.clinichub.clinichub.repository.PacienteRepository;
@@ -306,6 +309,29 @@ class ConsultaServiceTest {
         when(consultaRepository.getReferenceById(1L)).thenReturn(consultaJaCancelada);
         assertThrows(ValidacaoException.class,
                 () -> consultaService.cancelar(new DadosCancelamentoConsulta(1L, MotivoCancelamento.PACIENTE_DESISTIU)));
+    }
+
+    @Test
+    void pacientePodeRemarcarPropriaConsultaENaoPodeCancelarDeOutro() {
+        var pacienteDono = new Usuario(10L, "p1@c.com", "h", "P1", PerfilUsuario.PACIENTE, 1L, null, null);
+        var outroPaciente = new Usuario(11L, "p2@c.com", "h", "P2", PerfilUsuario.PACIENTE, 2L, null, null);
+        var consulta = new Consulta(1L, medico(1L, Especialidade.CARDIOLOGIA), paciente(1L), proximaSegundaAs(10, 0), null);
+        var novaData = proximaSegundaAs(15, 0);
+
+        when(consultaRepository.existsById(1L)).thenReturn(true);
+        when(consultaRepository.getReferenceById(1L)).thenReturn(consulta);
+        when(pacienteRepository.findAtivoById(1L)).thenReturn(true);
+        when(medicoRepository.findAtivoById(1L)).thenReturn(true);
+        when(consultaRepository.existsByPacienteIdAndDataBetweenAndMotivoCancelamentoIsNullAndIdNot(
+                eq(1L), any(), any(), eq(1L))).thenReturn(false);
+        when(consultaRepository.existsByMedicoIdAndDataGreaterThanAndDataLessThanAndMotivoCancelamentoIsNullAndIdNot(
+                eq(1L), any(), any(), eq(1L))).thenReturn(false);
+
+        var res = consultaService.remarcar(1L, novaData, pacienteDono);
+        assertEquals(novaData, res.data());
+
+        assertThrows(AccessDeniedException.class,
+                () -> consultaService.cancelar(new DadosCancelamentoConsulta(1L, MotivoCancelamento.PACIENTE_DESISTIU), outroPaciente));
     }
 
 }

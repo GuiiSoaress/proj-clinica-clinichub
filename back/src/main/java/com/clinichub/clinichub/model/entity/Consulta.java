@@ -52,6 +52,10 @@ public class Consulta {
         this.data = data;
     }
 
+    public void remarcar(LocalDateTime novaData) {
+        this.data = novaData;
+    }
+
     public void cancelar(MotivoCancelamento motivo) {
         this.motivoCancelamento = motivo;
     }

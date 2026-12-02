@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
 
 public record DadosAgendamentoConsulta(
     @JsonAlias({"id_medico", "medicoId"}) Long idMedico,
-    @NotNull @JsonAlias({"id_paciente", "pacienteId"}) Long idPaciente,
+    @JsonAlias({"id_paciente", "pacienteId"}) Long idPaciente,
     @NotNull @Future LocalDateTime data,
     Especialidade especialidade
 ) {
