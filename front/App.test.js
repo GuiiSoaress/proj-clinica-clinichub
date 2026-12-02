@@ -1,15 +1,11 @@
 // App.test.js
-// Testes de INTEGRAÇÃO dos fluxos críticos (login, agendamento, cancelamento)
-// e a JORNADA COMPLETA, com o App inteiro renderizado em memória: sem
-// emulador, sem aparelho e sem servidor.
+// Testes de INTEGRAÇÃO dos fluxos críticos (login, agendamento, cancelamento, remarcação
+// e permissões por perfil) com o App inteiro renderizado em memória.
 //
 // O que é falso aqui:
-// - `fetch` global: responde como a auth-api (servidor/auth-api.js);
-// - service de lembretes e de push: espiões, para conferir que o lembrete é
-//   agendado e cancelado sem notificação de verdade;
-// - biometria: aparelho sem sensor (o login por senha é o caminho testado).
-// Regras: testID em vez de texto; findBy/waitFor em vez de espera fixa;
-// caminho de ERRO antes do feliz; cada teste faz o próprio render.
+// - `fetch` global: responde no contrato da API Spring Boot (`back/`);
+// - service de lembretes e de push: espiões;
+// - biometria: aparelho sem sensor (login por senha).
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import App from './App';
@@ -38,30 +34,111 @@ jest.mock('expo-local-authentication', () => ({
   authenticateAsync: jest.fn(),
 }));
 
-// Teto das transições de tela (a navegação anima): é teto, não pausa.
 const TETO = { timeout: 5000 };
 const fetchOriginal = global.fetch;
 
 const resposta = (status, corpo) => ({ ok: status < 300, status, json: async () => corpo });
 
-// "Servidor" falso com as mesmas regras da auth-api.
+const MEDICOS_TESTE = [
+  { id: 1, nome: 'Dra Camila Rocha', especialidade: 'CARDIOLOGIA', crm: '513115', email: 'camila@clinichub.com' },
+  { id: 2, nome: 'Dr Roberto Mendes', especialidade: 'ORTOPEDIA', crm: '612345', email: 'roberto@clinichub.com' },
+];
+
+const CONSULTAS_TESTE = [
+  {
+    id: 101,
+    idMedico: 1,
+    medicoNome: 'Dra Camila Rocha',
+    especialidade: 'CARDIOLOGIA',
+    idPaciente: 10,
+    pacienteNome: 'Paciente Teste',
+    data: '2027-06-20T14:00:00',
+    status: 'proxima',
+  },
+];
+
+// "Servidor" falso compatível com os endpoints do backend Spring Boot.
 function apiFalsa(url, opcoes = {}) {
   const metodo = opcoes.method || 'GET';
-  if (url.endsWith('/login') && metodo === 'POST') {
-    const { email, senha } = JSON.parse(opcoes.body);
-    if (email === 'recepcao@clinica.com' && senha === 'clinica123') {
+  const caminho = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+
+  if (caminho === '/login' && metodo === 'POST') {
+    const { login, senha } = JSON.parse(opcoes.body);
+    if (login === 'paciente@clinichub.com' && senha === '123456') {
       return Promise.resolve(
-        resposta(200, { token: 'token-teste', usuario: { id: 1, nome: 'Recepção Teste', perfil: 'recepcao' } })
+        resposta(200, {
+          token: 'token-paciente',
+          usuario: { id: 3, nome: 'Paciente Teste', login, perfil: 'paciente', pacienteId: 10 },
+        })
       );
     }
-    return Promise.resolve(resposta(401, { erro: 'E-mail ou senha inválidos.' }));
+    if (login === 'camila@clinichub.com' && senha === '123456') {
+      return Promise.resolve(
+        resposta(200, {
+          token: 'token-medico',
+          usuario: { id: 2, nome: 'Dra Camila Rocha', login, perfil: 'medico', medicoId: 1 },
+        })
+      );
+    }
+    if (login === 'admin@clinichub.com' && senha === '123456') {
+      return Promise.resolve(
+        resposta(200, {
+          token: 'token-recepcao',
+          usuario: { id: 1, nome: 'Recepção Admin', login, perfil: 'recepcao' },
+        })
+      );
+    }
+    return Promise.resolve(resposta(401, { mensagem: 'E-mail ou senha inválidos.' }));
   }
+
+  if (caminho === '/medicos' && metodo === 'GET') {
+    return Promise.resolve(resposta(200, { content: MEDICOS_TESTE }));
+  }
+
+  if (/^\/medicos\/\d+\/horarios$/.test(caminho) && metodo === 'GET') {
+    return Promise.resolve(
+      resposta(200, { medicoId: 1, data: '2026-12-15', disponiveis: ['09:00', '12:00', '15:30'], ocupados: [] })
+    );
+  }
+
+  if (caminho === '/consultas' && metodo === 'GET') {
+    return Promise.resolve(resposta(200, { content: CONSULTAS_TESTE }));
+  }
+
+  if (caminho === '/consultas' && metodo === 'POST') {
+    const body = JSON.parse(opcoes.body);
+    const med = MEDICOS_TESTE.find((m) => m.id === Number(body.idMedico)) || MEDICOS_TESTE[0];
+    return Promise.resolve(
+      resposta(201, {
+        id: 202,
+        idMedico: med.id,
+        medicoNome: med.nome,
+        especialidade: med.especialidade,
+        idPaciente: body.idPaciente || 10,
+        pacienteNome: 'Paciente Teste',
+        data: body.data,
+        status: 'proxima',
+      })
+    );
+  }
+
+  if (/^\/consultas\/\d+$/.test(caminho) && metodo === 'PUT') {
+    const body = JSON.parse(opcoes.body);
+    return Promise.resolve(
+      resposta(200, { ...CONSULTAS_TESTE[0], data: body.data })
+    );
+  }
+
+  if (caminho === '/consultas' && metodo === 'DELETE') {
+    return Promise.resolve(resposta(204, {}));
+  }
+
   return Promise.resolve(resposta(200, {}));
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  SecureStore.__limpar(); // cada teste começa deslogado
+  SecureStore.__limpar();
   global.fetch = jest.fn(apiFalsa);
   agendarLembrete.mockResolvedValue({ agendado: true, identificador: 'n1' });
   cancelarLembrete.mockResolvedValue(true);
@@ -86,18 +163,16 @@ async function preencherLogin(email, senha) {
   await fireEvent.press(screen.getByTestId('botao-entrar'));
 }
 
-/** Passo repetido de todos os fluxos: abrir o app e entrar com a conta válida. */
-async function entrar() {
+async function entrar(email = 'paciente@clinichub.com', senha = '123456') {
   await abrirApp();
-  await preencherLogin('recepcao@clinica.com', 'clinica123');
+  await preencherLogin(email, senha);
   return screen.findByTestId('tela-inicio', {}, TETO);
 }
 
-/** Vai do Início até a tela Confirmar com o médico escolhido. */
 async function escolherMedico(id = 1) {
   await fireEvent.press(screen.getByTestId('atalho-agendar'));
   await screen.findByTestId('tela-agendar', {}, TETO);
-  await fireEvent.press(screen.getByTestId(`medico-${id}`));
+  await fireEvent.press(await screen.findByTestId(`medico-${id}`, {}, TETO));
   await fireEvent.press(screen.getByTestId('botao-agendar'));
   return screen.findByTestId('tela-confirmar', {}, TETO);
 }
@@ -106,7 +181,7 @@ async function escolherMedico(id = 1) {
 describe('fluxo de login', () => {
   it('credencial inválida mostra erro e não entra', async () => {
     await abrirApp();
-    await preencherLogin('recepcao@clinica.com', 'senhaerrada');
+    await preencherLogin('paciente@clinichub.com', 'senhaerrada');
 
     expect(await screen.findByTestId('mensagem-erro')).toHaveTextContent('E-mail ou senha inválidos.');
     expect(screen.queryByTestId('tela-inicio')).toBeNull();
@@ -114,7 +189,7 @@ describe('fluxo de login', () => {
 
   it('e-mail em formato inválido é barrado antes de chamar a API', async () => {
     await abrirApp();
-    await preencherLogin('recepcao.clinica.com', 'clinica123');
+    await preencherLogin('paciente.clinichub.com', '123456');
 
     expect(screen.getByTestId('mensagem-erro')).toHaveTextContent(/e-mail válido/);
     expect(global.fetch).not.toHaveBeenCalled();
@@ -123,7 +198,7 @@ describe('fluxo de login', () => {
   it('API fora do ar: mostra erro compreensível e libera o botão para tentar de novo', async () => {
     global.fetch = jest.fn(() => Promise.reject(new TypeError('Network request failed')));
     await abrirApp();
-    await preencherLogin('recepcao@clinica.com', 'clinica123');
+    await preencherLogin('paciente@clinichub.com', '123456');
 
     expect(await screen.findByTestId('mensagem-erro')).toHaveTextContent(/Não foi possível conectar ao servidor/);
     expect(screen.getByTestId('botao-entrar')).toHaveTextContent('Entrar');
@@ -131,13 +206,11 @@ describe('fluxo de login', () => {
   });
 
   it('API lenta (não responde): não fica preso em "Entrando..."', async () => {
-    // O teto real (10 s) é provado em src/services/api.test.js com relógio falso.
-    // Aqui encurtamos o teto para a tela não esperar 10 s de verdade.
     configuracaoApi.tempoLimiteMs = 300;
-    global.fetch = jest.fn(() => new Promise(() => {})); // nunca responde
+    global.fetch = jest.fn(() => new Promise(() => {}));
     try {
       await abrirApp();
-      await preencherLogin('recepcao@clinica.com', 'clinica123');
+      await preencherLogin('paciente@clinichub.com', '123456');
       expect(screen.getByTestId('botao-entrar')).toHaveTextContent('Entrando...');
 
       expect(await screen.findByTestId('mensagem-erro', {}, TETO)).toHaveTextContent(/demorou demais/);
@@ -149,8 +222,28 @@ describe('fluxo de login', () => {
 
   it('credencial válida entra no app e cumprimenta o usuário', async () => {
     await entrar();
-    expect(screen.getByTestId('saudacao')).toHaveTextContent(/Recepção/);
+    expect(screen.getByTestId('saudacao')).toHaveTextContent(/Paciente/);
     expect(screen.queryByTestId('tela-login')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- perfis
+describe('permissões por perfil', () => {
+  it('médico vê Minha Agenda e não vê opção de agendar nem remarcar', async () => {
+    await entrar('camila@clinichub.com', '123456');
+    expect(screen.queryByTestId('atalho-agendar')).toBeNull();
+    expect(screen.getByTestId('atalho-consultas')).toHaveTextContent('Minha Agenda');
+
+    await fireEvent.press(await screen.findByTestId('consulta-101', {}, TETO));
+    await screen.findByTestId('tela-confirmada', {}, TETO);
+    expect(screen.queryByTestId('botao-remarcar')).toBeNull();
+  });
+
+  it('recepção vê Atendimentos e Médicos, mas não vê opção de agendar', async () => {
+    await entrar('admin@clinichub.com', '123456');
+    expect(screen.queryByTestId('atalho-agendar')).toBeNull();
+    expect(screen.getByTestId('atalho-medicos')).toBeOnTheScreen();
+    expect(screen.getByTestId('atalho-consultas')).toHaveTextContent('Atendimentos');
   });
 });
 
@@ -165,7 +258,6 @@ describe('fluxo de agendamento', () => {
   });
 
   it('horário de hoje que já passou é barrado com mensagem', async () => {
-    // Congela só o RELÓGIO (Date) às 18h; temporizadores continuam reais.
     jest.useFakeTimers({
       now: new Date(2026, 10, 26, 18, 0),
       doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate',
@@ -176,7 +268,7 @@ describe('fluxo de agendamento', () => {
     await escolherMedico(1);
 
     await fireEvent.press(screen.getByTestId('dia-26'));
-    await fireEvent.press(screen.getByTestId('horario-12:00'));
+    await fireEvent.press(await screen.findByTestId('horario-12:00', {}, TETO));
     await fireEvent.press(screen.getByTestId('botao-confirmar'));
 
     expect(screen.getByTestId('mensagem-erro')).toHaveTextContent(/já passou/);
@@ -190,7 +282,7 @@ describe('fluxo de agendamento', () => {
 
     await fireEvent.press(screen.getByTestId('botao-proximo-mes'));
     await fireEvent.press(screen.getByTestId('dia-15'));
-    await fireEvent.press(screen.getByTestId('horario-15:30'));
+    await fireEvent.press(await screen.findByTestId('horario-15:30', {}, TETO));
     await fireEvent.press(screen.getByTestId('botao-confirmar'));
 
     expect(await screen.findByTestId('tela-confirmada', {}, TETO)).toBeOnTheScreen();
@@ -208,16 +300,16 @@ describe('fluxo de agendamento', () => {
 
 // ---------------------------------------------------------------- cancelamento
 describe('fluxo de cancelamento', () => {
-  async function abrirConsultaC1() {
+  async function abrirConsulta101() {
     await entrar();
     await fireEvent.press(screen.getByTestId('atalho-consultas'));
     await screen.findByTestId('tela-consultas', {}, TETO);
-    await fireEvent.press(screen.getByTestId('consulta-c1'));
+    await fireEvent.press(await screen.findByTestId('consulta-101', {}, TETO));
     return screen.findByTestId('tela-confirmada', {}, TETO);
   }
 
   it('pede confirmação antes e, se o usuário desiste, nada é cancelado', async () => {
-    await abrirConsultaC1();
+    await abrirConsulta101();
 
     await fireEvent.press(screen.getByTestId('botao-cancelar'));
     expect(screen.getByTestId('confirmacao-cancelamento')).toBeOnTheScreen();
@@ -231,22 +323,25 @@ describe('fluxo de cancelamento', () => {
   });
 
   it('depois de confirmar, o registro some das próximas e o lembrete é cancelado', async () => {
-    await abrirConsultaC1();
+    await abrirConsulta101();
 
     await fireEvent.press(screen.getByTestId('botao-cancelar'));
     await fireEvent.press(screen.getByTestId('botao-confirmar-cancelamento'));
 
     await waitFor(() => expect(screen.queryByTestId('tela-confirmada')).toBeNull(), TETO);
     expect(screen.getByTestId('tela-consultas')).toBeOnTheScreen();
-    expect(screen.queryByTestId('consulta-c1')).toBeNull();
-    expect(cancelarLembrete).toHaveBeenCalledWith('c1');
+    expect(screen.queryByTestId('consulta-101')).toBeNull();
+    expect(cancelarLembrete).toHaveBeenCalledWith('101');
     expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/consultas\/c1$/),
-      expect.objectContaining({ method: 'DELETE' })
+      expect.stringMatching(/\/consultas$/),
+      expect.objectContaining({
+        method: 'DELETE',
+        body: JSON.stringify({ idConsulta: 101, motivo: 'PACIENTE_DESISTIU' }),
+      })
     );
 
     await fireEvent.press(screen.getByTestId('filtro-cancelada'));
-    expect(screen.getByTestId('consulta-c1')).toBeOnTheScreen();
+    expect(screen.getByTestId('consulta-101')).toBeOnTheScreen();
   });
 });
 
@@ -256,7 +351,7 @@ describe('fluxo de remarcação', () => {
     await entrar();
     await fireEvent.press(screen.getByTestId('atalho-consultas'));
     await screen.findByTestId('tela-consultas', {}, TETO);
-    await fireEvent.press(screen.getByTestId('consulta-c1'));
+    await fireEvent.press(await screen.findByTestId('consulta-101', {}, TETO));
     await screen.findByTestId('tela-confirmada', {}, TETO);
 
     await fireEvent.press(screen.getByTestId('botao-remarcar'));
@@ -264,7 +359,7 @@ describe('fluxo de remarcação', () => {
 
     await fireEvent.press(screen.getByTestId('botao-proximo-mes'));
     await fireEvent.press(screen.getByTestId('dia-20'));
-    await fireEvent.press(screen.getByTestId('horario-15:30'));
+    await fireEvent.press(await screen.findByTestId('horario-15:30', {}, TETO));
     await fireEvent.press(screen.getByTestId('botao-confirmar'));
 
     expect(await screen.findByTestId('tela-confirmada', {}, TETO)).toBeOnTheScreen();
@@ -273,7 +368,7 @@ describe('fluxo de remarcação', () => {
     expect(screen.getByTestId('lembrete-programado')).toBeOnTheScreen();
     expect(agendarLembrete).toHaveBeenCalledTimes(1);
     expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/consultas\/c1$/),
+      expect.stringMatching(/\/consultas\/101$/),
       expect.objectContaining({ method: 'PUT' })
     );
   });
@@ -288,7 +383,7 @@ describe('jornada completa', () => {
 
     await fireEvent.press(screen.getByTestId('botao-proximo-mes'));
     await fireEvent.press(screen.getByTestId('dia-10'));
-    await fireEvent.press(screen.getByTestId('horario-12:00'));
+    await fireEvent.press(await screen.findByTestId('horario-12:00', {}, TETO));
     await fireEvent.press(screen.getByTestId('botao-confirmar'));
 
     await screen.findByTestId('tela-confirmada', {}, TETO);

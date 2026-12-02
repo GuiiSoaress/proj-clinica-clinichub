@@ -44,12 +44,12 @@ alguns destes itens.
 - [x] Login com biometria implementado para médico/recepção 
 - [x] Geolocalização (GPS) com cálculo de distância/tempo até a clínica 
 - [x] Importação de sinais vitais de um periférico via Bluetooth antes da consulta
-      (modo simulado; modo real pronto, exige development build: ver `Docs/004-bluetooth-modo-real.md`)
-- [ ] Implementação das interfaces de listagem (leitura) para pacientes, médicos,
+      (modo real habilitado por padrão via `EXPO_PUBLIC_BLE_SIMULADO=false`; exige development build: ver `Docs/004-bluetooth-modo-real.md`)
+- [x] Implementação das interfaces de listagem (leitura) para pacientes, médicos,
       especialidades e horários, consumindo a API RESTful
-- [ ] Operações de escrita (cadastro/edição/exclusão) para pacientes, médicos,
+- [x] Operações de escrita (cadastro/edição/exclusão) para pacientes, médicos,
       especialidades e horários 
-- [ ] Integração inicial com os endpoints de usuários e login, via HTTPS
+- [x] Integração inicial com os endpoints de usuários e login, via HTTPS
 - [x] Identificação dos recursos que dependem de Web Services de terceiros (ADRs em `Docs/`)
 - [x] Notificação local/push como lembrete de consulta agendada (Aulas 8 e 9)
 - [x] Processamento multithread para tarefas pesadas não travarem a interface (Aula 10)
@@ -59,9 +59,9 @@ alguns destes itens.
 - [x] Funcionalidade de agendamento de consultas (paciente)
 - [x] Funcionalidade de listagem das consultas agendadas
 - [x] Funcionalidade de cancelamento de consulta
-- [ ] Funcionalidade de visualização de agenda para o médico
+- [x] Funcionalidade de visualização de agenda para o médico
 - [ ] Aplicação com testes end-to-end rodando com sucesso 
-- [ ] Documentação do sistema — guia do usuário e técnica 
+- [x] Documentação do sistema — guia do usuário e técnica 
 - [ ] Build de produção gerado e documentação dos passos de publicação nas lojas (App
       Store/Google Play)
 - [ ] Versão final do aplicativo pronta para apresentação 
@@ -91,14 +91,14 @@ alguns destes itens.
 - Mapas nativos: `react-native-maps` (Google Maps no Android, Apple Maps no iOS)
 - Periféricos e armazenamento seguro: `expo-image-picker`, `expo-local-authentication`, `expo-location`, `expo-secure-store`, `react-native-ble-plx`
 - Comunicação e notificações: `expo-notifications`, `expo-device`, `@react-native-async-storage/async-storage`
-- API mock local em Node.js (`front/servidor/auth-api.js`) durante o desenvolvimento
+- Backend RESTful em **Java 21 + Spring Boot 3** (`back/`), com Spring Security + JWT, Flyway e MySQL 8 no Docker
 
 ## Pré-requisitos
 
-- [Node.js](https://nodejs.org/) (versão LTS recomendada)
-- npm
-- [Expo Go](https://expo.dev/go) instalado no celular físico, **ou** um emulador
-  Android/iOS configurado
+- [Node.js](https://nodejs.org/) (versão LTS recomendada) e npm
+- [Docker](https://www.docker.com/) (para subir o MySQL 8 em container)
+- Java 21+ (ou usar `back/docker-compose.yml` com profile `full`)
+- Development build do app (via EAS Build) ou Expo Go (com `EXPO_PUBLIC_BLE_SIMULADO=true`)
 - Git
 
 ## Instalação e configuração
@@ -111,22 +111,30 @@ npm install
 
 ### Variáveis de configuração
 
-O endereço da API é resolvido automaticamente em `front/src/services/api.js` (via `EXPO_PUBLIC_API_URL`, pelo host do Expo Go em dispositivo físico, ou `http://localhost:3001` na Web/emulador):
+O endereço da API é resolvido em `front/src/services/api.js` (via `EXPO_PUBLIC_API_URL`, pelo host do Expo em dispositivo físico, ou `http://localhost:8080` na Web/emulador):
 
 ```js
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||
-  `http://${descobrirHostApi()}:3001`;
+  `http://${descobrirHostApi()}:8080`;
 ```
 
-> Em dispositivo físico sem descoberta automática, defina `EXPO_PUBLIC_API_URL=http://<IP-DA-MAQUINA>:3001` no `.env` dentro de `front/`.
+> Copie `front/.env.example` para `front/.env`. Em dispositivo físico sem descoberta automática, defina `EXPO_PUBLIC_API_URL=http://<IP-DA-MAQUINA>:8080`.
 
-### Subindo a API mock (durante o desenvolvimento)
+### Subindo o banco MySQL (Docker) e a API Spring Boot
 
 ```bash
-cd front
-npm run auth-api
+cd back
+docker compose up -d db
+./mvnw spring-boot:run
 ```
+
+*(Para rodar também a API em container: `docker compose --profile full up -d --build`.)*
+
+Contas iniciais (migration V8, senha `123456`):
+- **Recepção (Admin):** `admin@clinichub.com`
+- **Médico:** `camila@clinichub.com`
+- **Paciente:** `paciente@clinichub.com`
 
 ## Como executar
 
@@ -135,17 +143,19 @@ cd front
 npm start
 ```
 
-Escaneie o QR Code com o app Expo Go, ou pressione `a`/`i` no terminal para abrir em um
-emulador Android/iOS.
+Escaneie o QR Code com o app ou development build, ou pressione `a`/`i`/`w` no terminal para abrir no emulador Android/iOS ou navegador.
 
 ### Bluetooth (sinais vitais)
 
 A importação de sinais vitais usa `react-native-ble-plx`, que **não funciona no Expo Go**
-(precisa de código nativo). Por isso o service `front/src/services/bluetooth.js` tem dois modos,
-escolhidos pela constante `MODO_SIMULADO`:
+(precisa de código nativo). Por padrão de build (`front/src/services/bluetooth.js`), o modo real está ativo:
 
-- `true` (padrão): periférico simulado, roda no Expo Go.
-- `false`: Bluetooth real, exige **development build** (`npx expo run:android` ou EAS Build).
+```js
+export const MODO_SIMULADO = process.env.EXPO_PUBLIC_BLE_SIMULADO === 'true';
+```
+
+- `false` (padrão): Bluetooth real, exige **development build** (`npx expo run:android` ou EAS Build).
+- `true`: periférico simulado (defina `EXPO_PUBLIC_BLE_SIMULADO=true` no `front/.env` para rodar no Expo Go).
 
 Passo a passo para trocar de modo e testes de falha: [Docs/004-bluetooth-modo-real.md](Docs/004-bluetooth-modo-real.md).
 
@@ -296,9 +306,19 @@ Plano de testes e relatório de bugs: `Docs/A14_05_Plano_de_Testes.docx` e
 
 ## Build de produção e publicação
 
-<!-- Preencher na Aula 16 -->
+Os perfis de build estão configurados em `front/eas.json` (`development`, `preview` e `production`):
 
-[a preencher: passos de geração do build com EAS Build e submissão às lojas]
+1. Configure `front/.env` com `EXPO_PUBLIC_API_URL` (HTTPS em produção), `GOOGLE_MAPS_API_KEY` (Maps SDK for Android habilitado) e `EXPO_PUBLIC_BLE_SIMULADO=false`.
+2. Instale e autentique a CLI do EAS:
+   ```bash
+   npm install -g eas-cli
+   eas login
+   ```
+3. Gere os builds:
+   - **Development build (para testar BLE e Push):** `cd front && eas build --profile development --platform android`
+   - **APK de homologação:** `cd front && eas build --profile preview --platform android`
+   - **AAB de produção (Google Play):** `cd front && eas build --profile production --platform android`
+4. Para publicação, envie o `.aab` pela Play Console (`eas submit --platform android --profile production`).
 
 ## Equipe e colaboração
 
@@ -307,4 +327,4 @@ commit, revisão em pares) para saber como contribuir com este repositório.
 
 ## Licença
 
-[a definir pela squad, se aplicável]
+Projeto acadêmico — Turma STADS (SENAI). Uso educacional.

@@ -28,7 +28,14 @@ afterEach(() => {
 
 async function preencherObrigatorios() {
   await fireEvent.changeText(screen.getByTestId('campo-nome'), 'Dra Paula Teste');
-  await fireEvent.changeText(screen.getByTestId('campo-crm'), '123456-SP');
+  await fireEvent.changeText(screen.getByTestId('campo-crm'), '123456');
+  await fireEvent.changeText(screen.getByTestId('campo-email'), 'paula@clinica.com');
+  await fireEvent.changeText(screen.getByTestId('campo-telefone'), '(11) 99999-8888');
+  await fireEvent.changeText(screen.getByTestId('campo-cep'), '01310100');
+  await fireEvent.changeText(screen.getByTestId('campo-logradouro'), 'Av. Paulista');
+  await fireEvent.changeText(screen.getByTestId('campo-bairro'), 'Bela Vista');
+  await fireEvent.changeText(screen.getByTestId('campo-cidade'), 'São Paulo');
+  await fireEvent.changeText(screen.getByTestId('campo-uf'), 'SP');
 }
 
 describe('Cadastro de médico — câmera com defeito', () => {
@@ -46,7 +53,7 @@ describe('Cadastro de médico — câmera com defeito', () => {
     await fireEvent.press(screen.getByTestId('botao-salvar-medico'));
 
     expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ nome: 'Dra Paula Teste', crm: '123456-SP', fotoUri: null })
+      expect.objectContaining({ nome: 'Dra Paula Teste', crm: '123456', fotoUri: null })
     );
     expect(navigation.goBack).toHaveBeenCalled();
   });

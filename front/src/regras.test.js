@@ -66,29 +66,50 @@ describe('validação do login', () => {
 });
 
 describe('validação do cadastro de médico', () => {
-  const valido = { nome: 'Dra Camila Rocha', especialidade: 'Cardiologia', crm: '513115-SP' };
+  const valido = {
+    nome: 'Dra Camila Rocha',
+    especialidade: 'CARDIOLOGIA',
+    crm: '513115',
+    email: 'camila@clinica.com',
+    telefone: '(11) 99999-8888',
+    cep: '01310100',
+    logradouro: 'Av. Paulista',
+    bairro: 'Bela Vista',
+    cidade: 'São Paulo',
+    uf: 'SP',
+  };
 
-  it('marca nome, especialidade e CRM como obrigatórios quando vazios', () => {
-    expect(validarMedico({})).toEqual({
-      nome: 'Campo obrigatório',
-      especialidade: 'Campo obrigatório',
-      crm: 'Campo obrigatório',
-    });
+  it('marca campos obrigatórios quando vazios', () => {
+    const erros = validarMedico({});
+    expect(erros).toHaveProperty('nome', 'Campo obrigatório');
+    expect(erros).toHaveProperty('especialidade', 'Campo obrigatório');
+    expect(erros).toHaveProperty('crm', 'Campo obrigatório');
+    expect(erros).toHaveProperty('email', 'Campo obrigatório');
+    expect(erros).toHaveProperty('telefone', 'Campo obrigatório');
+    expect(erros).toHaveProperty('logradouro', 'Campo obrigatório');
+    expect(erros).toHaveProperty('bairro', 'Campo obrigatório');
+    expect(erros).toHaveProperty('cidade', 'Campo obrigatório');
+    expect(erros).toHaveProperty('uf', 'Campo obrigatório');
+    expect(erros).toHaveProperty('cep');
   });
 
   it('trata nome só com espaços como vazio', () => {
     expect(validarMedico({ ...valido, nome: '   ' })).toHaveProperty('nome');
   });
 
-  it('aceita médico sem e-mail e sem telefone (são opcionais)', () => {
+  it('aceita médico completo válido conforme contrato Spring', () => {
     expect(validarMedico(valido)).toEqual({});
   });
 
-  it('recusa telefone opcional preenchido com número inválido', () => {
+  it('recusa CRM fora de 4 a 6 dígitos numéricos', () => {
+    expect(validarMedico({ ...valido, crm: '513115-SP' })).toHaveProperty('crm');
+  });
+
+  it('recusa telefone preenchido com número inválido', () => {
     expect(validarMedico({ ...valido, telefone: '1234' })).toHaveProperty('telefone');
   });
 
-  it('recusa e-mail opcional preenchido sem arroba', () => {
+  it('recusa e-mail preenchido sem arroba', () => {
     expect(validarMedico({ ...valido, email: 'medico.clinica.com' })).toHaveProperty('email');
   });
 });
