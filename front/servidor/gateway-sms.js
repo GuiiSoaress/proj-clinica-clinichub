@@ -23,7 +23,7 @@
 const http = require('http');
 const crypto = require('crypto');
 
-const PORTA = 3002;
+const PORTA = Number(process.env.PORT || process.env.PORTA || 3002);
 
 // "Banco" de mensagens em memoria.
 const MENSAGENS = [];

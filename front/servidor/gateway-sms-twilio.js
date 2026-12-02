@@ -21,7 +21,7 @@
 
 const http = require('http');
 
-const PORTA = Number(process.env.PORTA || 3002);
+const PORTA = Number(process.env.PORT || process.env.PORTA || 3002);
 
 // ------------------------------------------------------------ CREDENCIAIS
 // Ficam SO no servidor, lidas do arquivo .env - nunca no App.js (Aula 5).
