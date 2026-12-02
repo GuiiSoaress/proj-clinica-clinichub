@@ -9,9 +9,12 @@ import { filtrarMedicos } from '../../regras';
 import { colors, fonts } from '../../theme';
 
 export default function Agendar({ navigation }) {
-  const { medicos: listaMedicos, medicoSelecionado, setMedicoSelecionado } = useApp();
+  const { usuario, medicos: listaMedicos, medicoSelecionado, setMedicoSelecionado, excluirMedico } = useApp();
+  const ehRecepcao = usuario?.perfil === 'recepcao';
   const [busca, setBusca] = useState('');
-  const [especialidade, setEspecialidade] = useState('Cardiologia');
+  const [especialidade, setEspecialidade] = useState(null);
+  const [confirmandoExclusaoId, setConfirmandoExclusaoId] = useState(null);
+  const [erroAcao, setErroAcao] = useState(null);
 
   // Regra de filtro em função pura (src/regras.js), testada sem tela.
   const medicos = useMemo(
@@ -22,24 +25,36 @@ export default function Agendar({ navigation }) {
   // Só considera selecionado quem ainda está na lista filtrada.
   const selecionado = medicos.find((m) => m.id === medicoSelecionado?.id) || null;
 
+  const confirmarExclusao = async (id) => {
+    setErroAcao(null);
+    try {
+      await excluirMedico(id);
+      setConfirmandoExclusaoId(null);
+    } catch (e) {
+      setErroAcao(e.message || 'Não foi possível desativar o médico.');
+    }
+  };
+
   return (
     <Screen
       navigation={navigation}
-      tab="Agendar"
+      tab={ehRecepcao ? 'Perfil' : 'Agendar'}
       testID="tela-agendar"
       footer={
-        <Botao
-          testID="botao-agendar"
-          titulo="Agendar"
-          disabled={!selecionado}
-          onPress={() => navigation.navigate('Confirmar')}
-        />
+        !ehRecepcao ? (
+          <Botao
+            testID="botao-agendar"
+            titulo="Agendar"
+            disabled={!selecionado}
+            onPress={() => navigation.navigate('Confirmar')}
+          />
+        ) : null
       }
     >
       <View style={styles.header}>
-        <Text style={styles.titulo}>Agendar Consulta</Text>
+        <Text style={styles.titulo}>{ehRecepcao ? 'Médicos da Clínica' : 'Agendar Consulta'}</Text>
         <View style={styles.logo}>
-          <Icon name="plus" size={24} color={colors.coral} />
+          <Icon name={ehRecepcao ? 'stethoscope' : 'plus'} size={24} color={colors.coral} />
         </View>
       </View>
 
@@ -75,30 +90,35 @@ export default function Agendar({ navigation }) {
 
       <View style={styles.secao}>
         <View style={styles.secaoTopo}>
-          <Text style={styles.h2}>Médico</Text>
-          <Pressable
-            testID="botao-novo-medico"
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('CadastroEdicaoMedico')}
-            style={styles.novoMedicoBtn}
-          >
-            <Text style={styles.novoMedicoTexto}>+ Novo médico</Text>
-          </Pressable>
+          <Text style={styles.h2}>{ehRecepcao ? 'Equipe médica' : 'Médico'}</Text>
+          {ehRecepcao && (
+            <Pressable
+              testID="botao-novo-medico"
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('CadastroEdicaoMedico')}
+              style={styles.novoMedicoBtn}
+            >
+              <Text style={styles.novoMedicoTexto}>+ Novo médico</Text>
+            </Pressable>
+          )}
         </View>
+
+        {erroAcao ? <Text style={styles.erroAcao}>{erroAcao}</Text> : null}
 
         <View testID="lista-medicos" style={{ gap: 10 }}>
           {medicos.length === 0 ? (
             <Text testID="lista-medicos-vazia" style={styles.vazio}>Nenhum médico encontrado.</Text>
           ) : (
             medicos.map((m) => {
-              const ativo = selecionado?.id === m.id;
+              const ativo = !ehRecepcao && selecionado?.id === m.id;
+              const confirmando = ehRecepcao && confirmandoExclusaoId === m.id;
               return (
                 <Pressable
                   key={m.id}
                   testID={`medico-${m.id}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: ativo }}
-                  onPress={() => setMedicoSelecionado(m)}
+                  accessibilityRole={ehRecepcao ? undefined : 'button'}
+                  accessibilityState={ehRecepcao ? undefined : { selected: ativo }}
+                  onPress={ehRecepcao ? undefined : () => setMedicoSelecionado(m)}
                   style={[styles.medico, ativo && styles.medicoAtivo]}
                 >
                   <MedicoAvatar nome={m.nome} fotoUri={m.fotoUri} />
@@ -106,16 +126,50 @@ export default function Agendar({ navigation }) {
                     <Text style={styles.medicoNome}>{m.nome}</Text>
                     <Text style={styles.medicoSub}>{m.especialidade} - CRM {m.crm}</Text>
                   </View>
-                  <Pressable
-                    testID={`editar-medico-${m.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Editar ${m.nome}`}
-                    onPress={() => navigation.navigate('CadastroEdicaoMedico', { medico: m })}
-                    style={styles.editarBtn}
-                  >
-                    <Text style={styles.editarTexto}>Editar</Text>
-                  </Pressable>
-                  {ativo ? <Icon name="checkCircle" size={24} color={colors.coral} /> : null}
+                  {ehRecepcao ? (
+                    confirmando ? (
+                      <View style={styles.acoesMedico}>
+                        <Pressable
+                          testID={`confirmar-excluir-medico-${m.id}`}
+                          accessibilityRole="button"
+                          onPress={() => confirmarExclusao(m.id)}
+                          style={styles.excluirBtn}
+                        >
+                          <Text style={styles.excluirTexto}>Confirmar</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => setConfirmandoExclusaoId(null)}
+                          style={styles.editarBtn}
+                        >
+                          <Text style={styles.editarTexto}>Cancelar</Text>
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <View style={styles.acoesMedico}>
+                        <Pressable
+                          testID={`editar-medico-${m.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Editar ${m.nome}`}
+                          onPress={() => navigation.navigate('CadastroEdicaoMedico', { medico: m })}
+                          style={styles.editarBtn}
+                        >
+                          <Text style={styles.editarTexto}>Editar</Text>
+                        </Pressable>
+                        <Pressable
+                          testID={`excluir-medico-${m.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Excluir ${m.nome}`}
+                          onPress={() => setConfirmandoExclusaoId(m.id)}
+                          style={styles.excluirBtn}
+                        >
+                          <Text style={styles.excluirTexto}>Excluir</Text>
+                        </Pressable>
+                      </View>
+                    )
+                  ) : ativo ? (
+                    <Icon name="checkCircle" size={24} color={colors.coral} />
+                  ) : null}
                 </Pressable>
               );
             })
@@ -148,5 +202,9 @@ const styles = StyleSheet.create({
   medicoSub: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 2 },
   editarBtn: { minHeight: 36, paddingHorizontal: 10, borderRadius: 10, backgroundColor: colors.bg, justifyContent: 'center' },
   editarTexto: { fontFamily: fonts.bold, fontSize: 12, color: colors.green },
+  acoesMedico: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  excluirBtn: { minHeight: 36, paddingHorizontal: 10, borderRadius: 10, backgroundColor: colors.dangerBg, justifyContent: 'center' },
+  excluirTexto: { fontFamily: fonts.bold, fontSize: 12, color: colors.danger },
+  erroAcao: { fontFamily: fonts.medium, fontSize: 13, color: colors.danger, marginBottom: 10 },
   vazio: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
 });

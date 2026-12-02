@@ -5,6 +5,7 @@ import React from 'react';
 import { View, Text, ScrollView, Pressable, Image, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icons';
+import { useApp } from '../context/AppContext';
 import { colors, fonts, shadowBar } from '../theme';
 
 export function iniciais(nome) {
@@ -55,17 +56,33 @@ export function MedicoAvatar({ nome, fotoUri, size = 56 }) {
   );
 }
 
-const ABAS = [
-  { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
-  { rota: 'Agendar', rotulo: 'Agendar', icone: 'calendarPlus' },
-  { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
-];
+const ABAS_POR_PERFIL = {
+  paciente: [
+    { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
+    { rota: 'Agendar', rotulo: 'Agendar', icone: 'calendarPlus' },
+    { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
+  ],
+  medico: [
+    { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
+    { rota: 'Consultas', rotulo: 'Agenda', icone: 'clipboard' },
+    { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
+  ],
+  recepcao: [
+    { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
+    { rota: 'Consultas', rotulo: 'Atendimentos', icone: 'clipboard' },
+    { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
+  ],
+};
 
 export function TabBar({ ativa, navigation }) {
   const insets = useSafeAreaInsets();
+  const app = useApp();
+  const perfil = app?.usuario?.perfil || 'paciente';
+  const abas = ABAS_POR_PERFIL[perfil] || ABAS_POR_PERFIL.paciente;
+
   return (
     <View style={[styles.tabBar, shadowBar, { bottom: Math.max(insets.bottom, 12) + 12 }]}>
-      {ABAS.map((aba) => {
+      {abas.map((aba) => {
         const ativo = aba.rota === ativa;
         const cor = ativo ? colors.green : colors.muted2;
         return (

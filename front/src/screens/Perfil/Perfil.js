@@ -26,9 +26,11 @@ export default function Perfil({ navigation }) {
   };
 
   const nomeExibicao = usuario?.nome || 'Usuário';
-  const papelExibicao = usuario?.perfil || 'paciente';
+  const perfil = usuario?.perfil || 'paciente';
+  const ehRecepcao = perfil === 'recepcao';
+  const papelExibicao =
+    perfil === 'recepcao' ? 'Recepção (Admin)' : perfil === 'medico' ? 'Médico' : 'Paciente';
   const fotoExibicao = usuario?.fotoUri || fotoPacienteUri || null;
-  const ehRecepcao = usuario?.perfil === 'recepcao';
 
   return (
     <Screen navigation={navigation} tab="Perfil" contentStyle={{ paddingTop: 0 }} testID="tela-perfil">
@@ -57,12 +59,18 @@ export default function Perfil({ navigation }) {
       </View>
 
       <View style={styles.lista}>
-        <Item titulo="Minhas Consultas" onPress={() => navigation.navigate('Consultas')} />
+        <Item
+          titulo={perfil === 'medico' ? 'Minha Agenda' : ehRecepcao ? 'Atendimentos' : 'Minhas Consultas'}
+          onPress={() => navigation.navigate('Consultas')}
+        />
         {ehRecepcao && (
-          <Item titulo="Sincronizar agenda da clínica" onPress={() => navigation.navigate('SincronizarAgenda')} />
+          <>
+            <Item titulo="Médicos da clínica" onPress={() => navigation.navigate('Medicos')} />
+            <Item titulo="Cadastrar médico" onPress={() => navigation.navigate('CadastroEdicaoMedico')} />
+            <Item titulo="Sincronizar agenda da clínica" onPress={() => navigation.navigate('SincronizarAgenda')} />
+          </>
         )}
         <Item titulo="Como chegar na clínica" onPress={() => navigation.navigate('ComoChegar')} />
-        <Item titulo="Cadastrar médico" onPress={() => navigation.navigate('CadastroEdicaoMedico')} />
         <Item titulo="Dados pessoais" onPress={emBreve('Dados pessoais')} />
         <Item titulo="Notificações e Lembretes" onPress={() => navigation.navigate('Notificacoes')} />
         <Pressable accessibilityRole="button" onPress={bloquearSessao} style={styles.bloquear}>

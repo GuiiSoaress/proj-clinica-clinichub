@@ -25,6 +25,10 @@ function Atalho({ titulo, icone, onPress, destaque, escuro, testID }) {
 
 export default function Inicio({ navigation }) {
   const { consultas, usuario } = useApp();
+  const perfil = usuario?.perfil || 'paciente';
+  const ehPaciente = perfil === 'paciente';
+  const ehRecepcao = perfil === 'recepcao';
+
   const proximas = consultas
     .filter((c) => c.status === 'proxima')
     .sort((a, b) => a.data - b.data)
@@ -35,7 +39,7 @@ export default function Inicio({ navigation }) {
       <View style={styles.header}>
         <View>
           <Text style={styles.bemVindo}>Bem-vindo de volta</Text>
-          <Text testID="saudacao" style={styles.ola}>Olá, {usuario ? usuario.nome.split(' ')[0] : 'Paciente'}</Text>
+          <Text testID="saudacao" style={styles.ola}>Olá, {usuario ? usuario.nome.split(' ')[0] : 'Usuário'}</Text>
         </View>
         <View style={styles.logo}>
           <Icon name="plus" size={26} color={colors.coral} />
@@ -45,26 +49,52 @@ export default function Inicio({ navigation }) {
       <View style={styles.secao}>
         <Text style={styles.h2}>Acesso rápido</Text>
         <View style={styles.grid}>
-          <Atalho testID="atalho-agendar" titulo="Agendar Consulta" icone="calendarPlus" destaque onPress={() => navigation.navigate('Agendar')} />
-          <Atalho testID="atalho-consultas" titulo="Minhas Consultas" icone="clipboard" onPress={() => navigation.navigate('Consultas')} />
-          <Atalho testID="atalho-perfil" titulo="Perfil" icone="user" onPress={() => navigation.navigate('Perfil')} />
-          <Atalho testID="atalho-como-chegar" titulo="Como chegar" icone="mapPin" escuro onPress={() => navigation.navigate('ComoChegar')} />
+          {ehPaciente && (
+            <>
+              <Atalho testID="atalho-agendar" titulo="Agendar Consulta" icone="calendarPlus" destaque onPress={() => navigation.navigate('Agendar')} />
+              <Atalho testID="atalho-consultas" titulo="Minhas Consultas" icone="clipboard" onPress={() => navigation.navigate('Consultas')} />
+              <Atalho testID="atalho-perfil" titulo="Perfil" icone="user" onPress={() => navigation.navigate('Perfil')} />
+              <Atalho testID="atalho-como-chegar" titulo="Como chegar" icone="mapPin" escuro onPress={() => navigation.navigate('ComoChegar')} />
+            </>
+          )}
+          {perfil === 'medico' && (
+            <>
+              <Atalho testID="atalho-consultas" titulo="Minha Agenda" icone="clipboard" destaque onPress={() => navigation.navigate('Consultas')} />
+              <Atalho testID="atalho-notificacoes" titulo="Notificações" icone="bell" onPress={() => navigation.navigate('Notificacoes')} />
+              <Atalho testID="atalho-perfil" titulo="Perfil" icone="user" onPress={() => navigation.navigate('Perfil')} />
+              <Atalho testID="atalho-como-chegar" titulo="Como chegar" icone="mapPin" escuro onPress={() => navigation.navigate('ComoChegar')} />
+            </>
+          )}
+          {ehRecepcao && (
+            <>
+              <Atalho testID="atalho-consultas" titulo="Atendimentos" icone="clipboard" destaque onPress={() => navigation.navigate('Consultas')} />
+              <Atalho testID="atalho-medicos" titulo="Médicos" icone="stethoscope" onPress={() => navigation.navigate('Medicos')} />
+              <Atalho testID="atalho-sincronizar-agenda" titulo="Conferir Agenda" icone="refresh" onPress={() => navigation.navigate('SincronizarAgenda')} />
+              <Atalho testID="atalho-perfil" titulo="Perfil" icone="user" escuro onPress={() => navigation.navigate('Perfil')} />
+            </>
+          )}
         </View>
       </View>
 
       <View style={styles.secao}>
         <View style={styles.secaoTopo}>
-          <Text style={styles.h2}>Próximas consultas</Text>
+          <Text style={styles.h2}>{ehRecepcao ? 'Próximos atendimentos' : 'Próximas consultas'}</Text>
           <Pressable accessibilityRole="link" onPress={() => navigation.navigate('Consultas')} style={styles.verTodas}>
             <Text style={styles.verTodasTexto}>Ver Todas ›</Text>
           </Pressable>
         </View>
         <View style={{ gap: 12 }}>
           {proximas.length === 0 ? (
-            <Text style={styles.vazio}>Você não tem consultas agendadas.</Text>
+            <Text style={styles.vazio}>Nenhuma consulta agendada.</Text>
           ) : (
             proximas.map((c) => (
-              <ConsultaCard key={c.id} consulta={c} variante="home" onPress={() => navigation.navigate('Confirmada', { id: c.id })} />
+              <ConsultaCard
+                key={c.id}
+                consulta={c}
+                variante="home"
+                perfil={perfil}
+                onPress={() => navigation.navigate('Confirmada', { id: c.id })}
+              />
             ))
           )}
         </View>

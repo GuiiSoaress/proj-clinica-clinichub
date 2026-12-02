@@ -1,9 +1,10 @@
 // src/screens/Confirmada/Confirmada.js
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from '../../components/Icons';
 import { Screen, Botao } from '../../components/Layout';
 import { useApp, formatarData } from '../../context/AppContext';
+import { MOTIVOS_CANCELAMENTO } from '../../data/clinica';
 import { colors, fonts } from '../../theme';
 
 function Linha({ rotulo, valor, ultima, testID }) {
@@ -16,11 +17,16 @@ function Linha({ rotulo, valor, ultima, testID }) {
 }
 
 export default function Confirmada({ navigation, route }) {
-  const { consultas, cancelar } = useApp();
+  const { consultas, cancelar, usuario } = useApp();
   const consulta = consultas.find((c) => c.id === route.params?.id);
+  const perfil = usuario?.perfil || 'paciente';
+  const ehPaciente = perfil === 'paciente';
+  const ehRecepcao = perfil === 'recepcao';
   // Cancelar é irreversível: pede confirmação antes (bug da Aula 14 — cancelava no 1º toque).
   const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
+  const [motivoCancelamento, setMotivoCancelamento] = useState('OUTROS');
   const [cancelando, setCancelando] = useState(false);
+  const [erroCancelamento, setErroCancelamento] = useState(null);
 
   if (!consulta) {
     return (
@@ -86,9 +92,23 @@ export default function Confirmada({ navigation, route }) {
       <View testID="resumo-consulta" style={styles.card}>
         <Linha testID="resumo-especialidade" rotulo="Especialidade" valor={consulta.especialidade} />
         <Linha testID="resumo-medico" rotulo="Médico" valor={consulta.medico} />
+        {!ehPaciente && consulta.paciente ? (
+          <Linha testID="resumo-paciente" rotulo="Paciente" valor={consulta.paciente} />
+        ) : null}
         <Linha testID="resumo-data" rotulo="Data" valor={formatarData(consulta.data)} />
         <Linha testID="resumo-hora" rotulo="Horário" valor={consulta.hora} />
-        <Linha testID="resumo-unidade" rotulo="Unidade" valor={consulta.unidade} ultima />
+        <Linha testID="resumo-unidade" rotulo="Unidade" valor={consulta.unidade} ultima={!(cancelada && consulta.motivoCancelamento)} />
+        {cancelada && consulta.motivoCancelamento ? (
+          <Linha
+            testID="resumo-motivo"
+            rotulo="Motivo"
+            valor={
+              MOTIVOS_CANCELAMENTO.find((m) => m.codigo === consulta.motivoCancelamento)?.rotulo ||
+              consulta.motivoCancelamento
+            }
+            ultima
+          />
+        ) : null}
       </View>
 
       {/* Sinais vitais (Aula 7): só faz sentido antes da consulta. */}
@@ -123,8 +143,12 @@ export default function Confirmada({ navigation, route }) {
       )}
 
       <View style={styles.acoes}>
-        <Botao testID="botao-minhas-consultas" titulo="Minhas Consultas" onPress={() => navigation.navigate('Consultas')} />
-        {!cancelada && (
+        <Botao
+          testID="botao-minhas-consultas"
+          titulo={ehPaciente ? 'Minhas Consultas' : perfil === 'medico' ? 'Minha Agenda' : 'Atendimentos'}
+          onPress={() => navigation.navigate('Consultas')}
+        />
+        {!cancelada && ehPaciente && (
           <Botao
             testID="botao-remarcar"
             titulo="Remarcar Consulta"
@@ -138,15 +162,40 @@ export default function Confirmada({ navigation, route }) {
             testID="botao-cancelar"
             titulo="Cancelar Consulta"
             variante="perigo"
-            onPress={() => setConfirmandoCancelamento(true)}
+            onPress={() => {
+              setErroCancelamento(null);
+              setConfirmandoCancelamento(true);
+            }}
           />
         )}
+        {erroCancelamento ? (
+          <Text testID="erro-cancelamento" style={styles.erroCancelamento}>{erroCancelamento}</Text>
+        ) : null}
         {!cancelada && confirmandoCancelamento && (
           <View testID="confirmacao-cancelamento" style={styles.confirmacao}>
             <Text style={styles.confirmacaoTexto}>
               Cancelar a consulta de {formatarData(consulta.data)} às {consulta.hora}? O lembrete
               no aparelho também será cancelado.
             </Text>
+            {ehRecepcao && (
+              <View style={styles.motivosLista}>
+                {MOTIVOS_CANCELAMENTO.map((m) => {
+                  const ativo = motivoCancelamento === m.codigo;
+                  return (
+                    <Pressable
+                      key={m.codigo}
+                      testID={`motivo-${m.codigo}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: ativo }}
+                      onPress={() => setMotivoCancelamento(m.codigo)}
+                      style={[styles.motivoChip, ativo && styles.motivoChipAtivo]}
+                    >
+                      <Text style={[styles.motivoTexto, ativo && styles.motivoTextoAtivo]}>{m.rotulo}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
             <Botao
               testID="botao-confirmar-cancelamento"
               titulo={cancelando ? 'Cancelando...' : 'Sim, cancelar'}
@@ -154,9 +203,17 @@ export default function Confirmada({ navigation, route }) {
               disabled={cancelando}
               onPress={async () => {
                 setCancelando(true);
+                setErroCancelamento(null);
+                const motivoFinal = ehRecepcao
+                  ? motivoCancelamento
+                  : perfil === 'medico'
+                    ? 'MEDICO_CANCELOU'
+                    : 'PACIENTE_DESISTIU';
                 try {
-                  await cancelar(consulta.id);
+                  await cancelar(consulta.id, motivoFinal);
                   navigation.navigate('Consultas');
+                } catch (e) {
+                  setErroCancelamento(e.message || 'Não foi possível cancelar a consulta.');
                 } finally {
                   setCancelando(false);
                   setConfirmandoCancelamento(false);
@@ -196,6 +253,12 @@ const styles = StyleSheet.create({
   acoes: { marginTop: 24, marginHorizontal: 24, gap: 10 },
   confirmacao: { gap: 10, backgroundColor: colors.white, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.danger },
   confirmacaoTexto: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink, lineHeight: 20 },
+  motivosLista: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  motivoChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.bg },
+  motivoChipAtivo: { backgroundColor: colors.green },
+  motivoTexto: { fontFamily: fonts.medium, fontSize: 13, color: colors.ink },
+  motivoTextoAtivo: { fontFamily: fonts.bold, color: colors.white },
+  erroCancelamento: { fontFamily: fonts.medium, fontSize: 14, color: colors.danger, textAlign: 'center', marginTop: 4 },
   cardLembrete: {
     marginTop: 20,
     marginHorizontal: 24,

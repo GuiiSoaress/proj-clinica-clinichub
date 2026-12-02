@@ -6,13 +6,21 @@ import { MESES_ABREV, pad } from '../context/AppContext';
 
 /**
  * Card de consulta com o "selo" de data à esquerda.
- * variante "home": mostra horário no selo e a especialidade como subtítulo.
- * variante "lista": mostra o mês no selo e "esp · hora · unidade" como subtítulo.
+ * Adapta o título principal ao perfil logado (paciente, médico ou recepção).
  */
-export default function ConsultaCard({ consulta, variante = 'lista', onPress }) {
+export default function ConsultaCard({ consulta, variante = 'lista', perfil = 'paciente', onPress }) {
   const dia = pad(consulta.data.getDate());
-  const sub = variante === 'home' ? consulta.especialidade : `${consulta.especialidade} · ${consulta.hora} · ${consulta.unidade}`;
   const seloBaixo = variante === 'home' ? consulta.hora : MESES_ABREV[consulta.data.getMonth()];
+  const titulo =
+    perfil === 'medico'
+      ? consulta.paciente || consulta.medico
+      : perfil === 'recepcao'
+        ? `${consulta.medico}${consulta.paciente ? ` · ${consulta.paciente}` : ''}`
+        : consulta.medico;
+  const sub =
+    variante === 'home'
+      ? consulta.especialidade
+      : `${consulta.especialidade} · ${consulta.hora} · ${consulta.unidade}`;
   const Wrapper = onPress ? Pressable : View;
 
   return (
@@ -22,7 +30,7 @@ export default function ConsultaCard({ consulta, variante = 'lista', onPress }) 
         <Text style={styles.seloBaixo}>{seloBaixo}</Text>
       </View>
       <View style={styles.info}>
-        <Text style={styles.nome}>{consulta.medico}</Text>
+        <Text style={styles.nome}>{titulo}</Text>
         <Text style={styles.sub}>{sub}</Text>
       </View>
     </Wrapper>

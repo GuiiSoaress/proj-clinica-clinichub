@@ -40,8 +40,9 @@ export const navigationRef = createNavigationContainerRef();
 const Stack = createStackNavigator();
 
 function RootNavigator() {
-  // Consumimos o estado global para saber se tem alguém logado
-  const { token, verificandoSessao } = useApp();
+  // Consumimos o estado global para saber se tem alguém logado e qual o perfil
+  const { token, usuario, verificandoSessao } = useApp();
+  const perfil = usuario?.perfil || 'paciente';
 
   // Passo 4 - Item 20: Guarda para não navegar de novo a cada recarga em desenvolvimento
   const idUltimaNotifProcessada = useRef(null);
@@ -129,19 +130,28 @@ function RootNavigator() {
         }}
       >
         {token ? (
-          // === ROTAS PRIVADAS (Usuário Logado) ===
+          // === ROTAS PRIVADAS (Filtradas por perfil: paciente | medico | recepcao) ===
           <>
             <Stack.Screen name="Inicio" component={Inicio} />
-            <Stack.Screen name="Agendar" component={Agendar} />
-            <Stack.Screen name="Confirmar" component={Confirmar} />
+            {perfil === 'paciente' && (
+              <>
+                <Stack.Screen name="Agendar" component={Agendar} />
+                <Stack.Screen name="Confirmar" component={Confirmar} />
+              </>
+            )}
             <Stack.Screen name="Confirmada" component={Confirmada} />
             <Stack.Screen name="Consultas" component={Consultas} />
             <Stack.Screen name="Perfil" component={Perfil} />
             <Stack.Screen name="SinaisVitais" component={SinaisVitais} />
             <Stack.Screen name="ComoChegar" component={MapaClinica} />
-            <Stack.Screen name="CadastroEdicaoMedico" component={CadastroEdicaoMedicoScreen} />
             <Stack.Screen name="Notificacoes" component={NotificacoesScreen} />
-            <Stack.Screen name="SincronizarAgenda" component={SincronizarAgenda} />
+            {perfil === 'recepcao' && (
+              <>
+                <Stack.Screen name="Medicos" component={Agendar} />
+                <Stack.Screen name="CadastroEdicaoMedico" component={CadastroEdicaoMedicoScreen} />
+                <Stack.Screen name="SincronizarAgenda" component={SincronizarAgenda} />
+              </>
+            )}
           </>
         ) : (
           // === ROTAS PÚBLICAS (Usuário Deslogado ou Sessão Trancada) ===

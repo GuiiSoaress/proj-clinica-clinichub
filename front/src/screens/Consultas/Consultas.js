@@ -16,7 +16,10 @@ const ABAS = [
 export default function Consultas({ navigation }) {
   const { consultas, sincronizarLembretesAgenda, usuario } = useApp();
   const [aba, setAba] = useState('proxima');
-  const ehRecepcao = usuario?.perfil === 'recepcao';
+  const perfil = usuario?.perfil || 'paciente';
+  const ehPaciente = perfil === 'paciente';
+  const ehRecepcao = perfil === 'recepcao';
+  const titulo = ehPaciente ? 'Minhas Consultas' : perfil === 'medico' ? 'Minha Agenda' : 'Atendimentos';
   const atual = ABAS.find((a) => a.chave === aba);
   const lista = consultas.filter((c) => c.status === aba).sort((a, b) => a.data - b.data);
 
@@ -26,12 +29,14 @@ export default function Consultas({ navigation }) {
   }, [sincronizarLembretesAgenda]);
 
   return (
-    <Screen navigation={navigation} tab="Inicio" testID="tela-consultas">
+    <Screen navigation={navigation} tab={ehPaciente ? 'Inicio' : 'Consultas'} testID="tela-consultas">
       <View style={styles.header}>
-        <Text style={styles.titulo}>Minhas Consultas</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Agendar consulta" onPress={() => navigation.navigate('Agendar')} style={styles.logo}>
-          <Icon name="plus" size={24} color={colors.coral} />
-        </Pressable>
+        <Text style={styles.titulo}>{titulo}</Text>
+        {ehPaciente && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Agendar consulta" onPress={() => navigation.navigate('Agendar')} style={styles.logo}>
+            <Icon name="plus" size={24} color={colors.coral} />
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.abas}>
@@ -74,7 +79,12 @@ export default function Consultas({ navigation }) {
           <Text testID="lista-consultas-vazia" style={styles.vazio}>{atual.vazio}</Text>
         ) : (
           lista.map((c) => (
-            <ConsultaCard key={c.id} consulta={c} onPress={() => navigation.navigate('Confirmada', { id: c.id })} />
+            <ConsultaCard
+              key={c.id}
+              consulta={c}
+              perfil={perfil}
+              onPress={() => navigation.navigate('Confirmada', { id: c.id })}
+            />
           ))
         )}
       </View>
