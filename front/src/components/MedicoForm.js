@@ -12,7 +12,8 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
-import { validarMedico } from '../regras';
+import { validarMedico, mascararTelefone, mascararCep } from '../regras';
+import { buscarEnderecoPorCep } from '../services/viacep';
 import FotoPerfilCampo, { avisar } from './FotoPerfilCampo';
 import { Botao } from './Layout';
 import { ESPECIALIDADES_LISTA, codigoEspecialidade } from '../data/clinica';
@@ -24,6 +25,7 @@ const initialMedicoState = {
   crm: '',
   email: '',
   telefone: '',
+  senhaProvisoria: '',
   cep: '',
   logradouro: '',
   numero: '',
@@ -36,11 +38,15 @@ const initialMedicoState = {
 function mapearEstadoInicial(medico) {
   if (!medico) return initialMedicoState;
   const end = medico.endereco || {};
+  const cepBruto = end.cep || medico.cep || '';
+  const telBruto = medico.telefone || '';
   return {
     ...initialMedicoState,
     ...medico,
-    especialidade: codigoEspecialidade(medico.especialidade),
-    cep: end.cep || medico.cep || '',
+    especialidade: codigoEspecialidade(medico.especialidadeCodigo || medico.especialidade),
+    telefone: telBruto ? mascararTelefone(telBruto) : '',
+    senhaProvisoria: '',
+    cep: cepBruto ? mascararCep(cepBruto) : '',
     logradouro: end.logradouro || medico.logradouro || '',
     numero: end.numero || medico.numero || '',
     complemento: end.complemento || medico.complemento || '',
@@ -71,6 +77,7 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
   const [fotoUri, setFotoUri] = useState(medico?.fotoUri || null);
   const [errors, setErrors] = useState({});
   const [salvando, setSalvando] = useState(false);
+  const [buscandoCep, setBuscandoCep] = useState(false);
 
   const isEditing = Boolean(medico);
   const buttonTitle = isEditing ? 'Concluir Edição' : 'Concluir Cadastro';
@@ -92,8 +99,45 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
     }
   };
 
+  const handleCepChange = async (text) => {
+    const mascarado = mascararCep(text);
+    handleChange('cep', mascarado);
+
+    const digitos = mascarado.replace(/\D/g, '');
+    if (digitos.length === 8) {
+      setBuscandoCep(true);
+      try {
+        const end = await buscarEnderecoPorCep(digitos);
+        setFormData((prev) => ({
+          ...prev,
+          logradouro: end.logradouro || prev.logradouro,
+          bairro: end.bairro || prev.bairro,
+          cidade: end.cidade || prev.cidade,
+          uf: end.uf || prev.uf,
+          complemento: end.complemento || prev.complemento,
+        }));
+        setErrors((prev) => {
+          const next = { ...prev };
+          delete next.cep;
+          if (end.logradouro) delete next.logradouro;
+          if (end.bairro) delete next.bairro;
+          if (end.cidade) delete next.cidade;
+          if (end.uf) delete next.uf;
+          return next;
+        });
+      } catch (e) {
+        setErrors((prev) => ({ ...prev, cep: e.message || 'CEP não encontrado.' }));
+      } finally {
+        setBuscandoCep(false);
+      }
+    }
+  };
+
   const validate = () => {
-    const newErrors = validarMedico(formData);
+    const newErrors = validarMedico({
+      ...formData,
+      ...(isEditing ? { id: medico.id } : {}),
+    });
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -107,28 +151,41 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
     setSalvando(true);
     try {
       const cepLimpo = String(formData.cep || '').replace(/\D/g, '');
+      const temEndereco = Boolean(
+        cepLimpo ||
+        String(formData.logradouro || '').trim() ||
+        String(formData.bairro || '').trim() ||
+        String(formData.cidade || '').trim() ||
+        String(formData.uf || '').trim()
+      );
       const dadosCompletos = {
-        ...(isEditing ? { id: medico.id } : {}),
+        ...(isEditing ? { id: medico.id } : { senhaProvisoria: formData.senhaProvisoria }),
         nome: formData.nome.trim(),
         especialidade: codigoEspecialidade(formData.especialidade),
         crm: String(formData.crm || '').trim(),
         email: String(formData.email || '').trim(),
         telefone: String(formData.telefone || '').trim(),
         fotoUri,
-        endereco: {
-          logradouro: String(formData.logradouro || '').trim(),
-          bairro: String(formData.bairro || '').trim(),
-          cep: cepLimpo,
-          cidade: String(formData.cidade || '').trim(),
-          uf: String(formData.uf || '').trim().toUpperCase(),
-          numero: String(formData.numero || '').trim(),
-          complemento: String(formData.complemento || '').trim(),
-        },
+        ...(temEndereco
+          ? {
+              endereco: {
+                logradouro: String(formData.logradouro || '').trim(),
+                bairro: String(formData.bairro || '').trim(),
+                cep: cepLimpo,
+                cidade: String(formData.cidade || '').trim(),
+                uf: String(formData.uf || '').trim().toUpperCase(),
+                numero: String(formData.numero || '').trim(),
+                complemento: String(formData.complemento || '').trim(),
+              },
+            }
+          : {}),
       };
       await onSave(dadosCompletos);
       avisar(
         isEditing ? 'Sucesso' : 'Cadastro concluído',
-        isEditing ? 'Dados do médico atualizados.' : 'Novo médico cadastrado com sucesso!'
+        isEditing
+          ? 'Dados do médico atualizados.'
+          : 'Médico cadastrado! No primeiro login ele deverá definir uma nova senha.'
       );
       navigation.goBack();
     } catch (erro) {
@@ -180,8 +237,8 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
             <Text style={styles.rotulo}>Especialidade *</Text>
             <View style={styles.pickerWrapper}>
               <Picker
+                testID="campo-especialidade"
                 selectedValue={formData.especialidade}
-                enabled={!isEditing}
                 onValueChange={(val) => handleChange('especialidade', val)}
                 style={styles.picker}
               >
@@ -201,7 +258,7 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
             editable={!isEditing}
             value={formData.crm}
             error={errors.crm}
-            onChangeText={(text) => handleChange('crm', text)}
+            onChangeText={(text) => handleChange('crm', text.replace(/\D/g, ''))}
           />
 
           <ValidatedInput
@@ -216,14 +273,27 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
             onChangeText={(text) => handleChange('email', text)}
           />
 
+          {!isEditing && (
+            <ValidatedInput
+              testID="campo-senha-provisoria"
+              label="Senha provisória (mín. 6 caracteres) *"
+              placeholder="Definida pelo admin para o 1º acesso"
+              secureTextEntry
+              value={formData.senhaProvisoria || ''}
+              error={errors.senhaProvisoria}
+              onChangeText={(text) => handleChange('senhaProvisoria', text)}
+            />
+          )}
+
           <ValidatedInput
             testID="campo-telefone"
             label="Telefone *"
             placeholder="(11) 99999-9999"
             keyboardType="phone-pad"
+            maxLength={15}
             value={formData.telefone || ''}
             error={errors.telefone}
-            onChangeText={(text) => handleChange('telefone', text)}
+            onChangeText={(text) => handleChange('telefone', mascararTelefone(text))}
           />
         </View>
 
@@ -232,13 +302,13 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
 
           <ValidatedInput
             testID="campo-cep"
-            label="CEP (8 dígitos) *"
-            placeholder="01310100"
+            label={buscandoCep ? 'CEP * (buscando endereço...)' : 'CEP (8 dígitos) *'}
+            placeholder="01310-100"
             keyboardType="number-pad"
             maxLength={9}
             value={formData.cep || ''}
             error={errors.cep}
-            onChangeText={(text) => handleChange('cep', text)}
+            onChangeText={handleCepChange}
           />
 
           <ValidatedInput

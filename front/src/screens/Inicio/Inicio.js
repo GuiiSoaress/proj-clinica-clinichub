@@ -1,5 +1,5 @@
 // src/screens/Inicio/Inicio.js
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from '../../components/Icons';
 import { Screen } from '../../components/Layout';
@@ -24,10 +24,27 @@ function Atalho({ titulo, icone, onPress, destaque, escuro, testID }) {
 }
 
 export default function Inicio({ navigation }) {
-  const { consultas, usuario } = useApp();
+  const { consultas, usuario, carregarDadosApi } = useApp();
+  const [atualizando, setAtualizando] = useState(false);
   const perfil = usuario?.perfil || 'paciente';
   const ehPaciente = perfil === 'paciente';
   const ehRecepcao = perfil === 'recepcao';
+
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.('focus', () => {
+      carregarDadosApi?.().catch(() => {});
+    });
+    return unsubscribe;
+  }, [navigation, carregarDadosApi]);
+
+  const atualizar = async () => {
+    setAtualizando(true);
+    try {
+      await carregarDadosApi?.();
+    } finally {
+      setAtualizando(false);
+    }
+  };
 
   const proximas = consultas
     .filter((c) => c.status === 'proxima')
@@ -35,7 +52,7 @@ export default function Inicio({ navigation }) {
     .slice(0, 2);
 
   return (
-    <Screen navigation={navigation} tab="Inicio" testID="tela-inicio">
+    <Screen navigation={navigation} tab="Inicio" refreshing={atualizando} onRefresh={atualizar} testID="tela-inicio">
       <View style={styles.header}>
         <View>
           <Text style={styles.bemVindo}>Bem-vindo de volta</Text>

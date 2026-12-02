@@ -48,14 +48,73 @@ export function validarLogin(email, senha) {
 }
 
 /**
+ * Aplica máscara brasileira de telefone enquanto o usuário digita.
+ * Limita a 11 dígitos: (11) 9999-9999 ou (11) 99999-9999.
+ */
+export function mascararTelefone(valor) {
+  const digitos = String(valor ?? '').replace(/\D/g, '').slice(0, 11);
+  if (digitos.length === 0) return '';
+  if (digitos.length <= 2) return `(${digitos}`;
+  if (digitos.length <= 6) return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`;
+  if (digitos.length <= 10) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`;
+  return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`;
+}
+
+/**
+ * Aplica máscara de CEP com hífen automático: 00000-000 (máx. 8 dígitos).
+ */
+export function mascararCep(valor) {
+  const digitos = String(valor ?? '').replace(/\D/g, '').slice(0, 8);
+  if (digitos.length <= 5) return digitos;
+  return `${digitos.slice(0, 5)}-${digitos.slice(5)}`;
+}
+
+/**
+ * Aplica máscara de CPF: 000.000.000-00 (máx. 11 dígitos).
+ */
+export function mascararCpf(valor) {
+  const digitos = String(valor ?? '').replace(/\D/g, '').slice(0, 11);
+  if (digitos.length <= 3) return digitos;
+  if (digitos.length <= 6) return `${digitos.slice(0, 3)}.${digitos.slice(3)}`;
+  if (digitos.length <= 9) return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6)}`;
+  return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`;
+}
+
+/**
+ * Valida CPF brasileiro (11 dígitos e dígitos verificadores).
+ * Devolve `null` se válido ou a mensagem de erro.
+ */
+export function validarCpf(cpf) {
+  const digitos = String(cpf ?? '').replace(/\D/g, '');
+  if (!digitos) return 'Campo obrigatório';
+  if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) {
+    return 'CPF inválido';
+  }
+  const calcularDigito = (base) => {
+    let soma = 0;
+    for (let i = 0; i < base.length; i++) {
+      soma += Number(base[i]) * (base.length + 1 - i);
+    }
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  const d1 = calcularDigito(digitos.slice(0, 9));
+  const d2 = calcularDigito(digitos.slice(0, 10));
+  if (d1 !== Number(digitos[9]) || d2 !== Number(digitos[10])) {
+    return 'CPF inválido';
+  }
+  return null;
+}
+
+/**
  * Valida os dados do formulário de médico conforme contrato do backend Spring.
  * Devolve um objeto { campo: mensagem } — vazio quando tudo está ok.
  */
 export function validarMedico(dados = {}) {
   const erros = {};
   const obrigatorios = dados.id
-    ? ['nome', 'telefone']
-    : ['nome', 'especialidade', 'crm', 'email', 'telefone', 'logradouro', 'bairro', 'cep', 'cidade', 'uf'];
+    ? ['nome', 'especialidade', 'telefone']
+    : ['nome', 'especialidade', 'crm', 'email', 'telefone', 'senhaProvisoria', 'logradouro', 'bairro', 'cep', 'cidade', 'uf'];
 
   obrigatorios.forEach((campo) => {
     if (!dados[campo] || String(dados[campo]).trim() === '') {
@@ -71,12 +130,64 @@ export function validarMedico(dados = {}) {
     erros.email = 'E-mail inválido';
   }
 
+  if (!dados.id && dados.senhaProvisoria && String(dados.senhaProvisoria).trim() && validarSenha(dados.senhaProvisoria)) {
+    erros.senhaProvisoria = `A senha provisória deve ter pelo menos ${SENHA_MINIMA} caracteres`;
+  }
+
   if (dados.telefone && String(dados.telefone).trim() && !normalizarTelefone(dados.telefone)) {
     erros.telefone = 'Telefone inválido. Use DDD + número, ex.: (11) 91234-5678';
   }
 
   const cepLimpo = String(dados.cep ?? '').replace(/\D/g, '');
   if ((!dados.id || cepLimpo) && cepLimpo.length !== 8) {
+    erros.cep = 'CEP deve ter 8 dígitos';
+  }
+
+  if (dados.uf && String(dados.uf).trim() && !/^[A-Za-z]{2}$/.test(String(dados.uf).trim())) {
+    erros.uf = 'UF deve ter 2 letras';
+  }
+
+  return erros;
+}
+
+/**
+ * Valida o formulário de criação de conta de paciente.
+ * Devolve um objeto { campo: mensagem } — vazio quando tudo está ok.
+ */
+export function validarCadastroPaciente(dados = {}) {
+  const erros = {};
+  const obrigatorios = ['nome', 'email', 'cpf', 'telefone', 'senha', 'confirmarSenha', 'cep', 'logradouro', 'bairro', 'cidade', 'uf'];
+
+  obrigatorios.forEach((campo) => {
+    if (!dados[campo] || String(dados[campo]).trim() === '') {
+      erros[campo] = 'Campo obrigatório';
+    }
+  });
+
+  if (dados.email && String(dados.email).trim() && validarEmail(dados.email)) {
+    erros.email = 'E-mail inválido';
+  }
+
+  if (dados.cpf && String(dados.cpf).trim()) {
+    const erroCpf = validarCpf(dados.cpf);
+    if (erroCpf) erros.cpf = erroCpf;
+  }
+
+  if (dados.telefone && String(dados.telefone).trim() && !normalizarTelefone(dados.telefone)) {
+    erros.telefone = 'Telefone inválido. Use DDD + número, ex.: (11) 91234-5678';
+  }
+
+  if (dados.senha && String(dados.senha).trim()) {
+    const erroSenha = validarSenha(dados.senha);
+    if (erroSenha) erros.senha = erroSenha;
+  }
+
+  if (dados.confirmarSenha && dados.senha !== dados.confirmarSenha) {
+    erros.confirmarSenha = 'As senhas não conferem';
+  }
+
+  const cepLimpo = String(dados.cep ?? '').replace(/\D/g, '');
+  if (cepLimpo && cepLimpo.length !== 8) {
     erros.cep = 'CEP deve ter 8 dígitos';
   }
 

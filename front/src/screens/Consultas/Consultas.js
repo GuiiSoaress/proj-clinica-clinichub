@@ -14,8 +14,9 @@ const ABAS = [
 ];
 
 export default function Consultas({ navigation }) {
-  const { consultas, sincronizarLembretesAgenda, usuario } = useApp();
+  const { consultas, sincronizarLembretesAgenda, usuario, carregarDadosApi } = useApp();
   const [aba, setAba] = useState('proxima');
+  const [atualizando, setAtualizando] = useState(false);
   const perfil = usuario?.perfil || 'paciente';
   const ehPaciente = perfil === 'paciente';
   const ehRecepcao = perfil === 'recepcao';
@@ -23,13 +24,29 @@ export default function Consultas({ navigation }) {
   const atual = ABAS.find((a) => a.chave === aba);
   const lista = consultas.filter((c) => c.status === aba).sort((a, b) => a.data - b.data);
 
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.('focus', () => {
+      carregarDadosApi?.().catch(() => {});
+    });
+    return unsubscribe;
+  }, [navigation, carregarDadosApi]);
+
+  const atualizar = async () => {
+    setAtualizando(true);
+    try {
+      await carregarDadosApi?.();
+    } finally {
+      setAtualizando(false);
+    }
+  };
+
   // Passo 7 (Extensão): sincroniza lembretes com a agenda real ao abrir a tela
   useEffect(() => {
     sincronizarLembretesAgenda?.();
   }, [sincronizarLembretesAgenda]);
 
   return (
-    <Screen navigation={navigation} tab={ehPaciente ? 'Inicio' : 'Consultas'} testID="tela-consultas">
+    <Screen navigation={navigation} tab={ehPaciente ? 'Inicio' : 'Consultas'} refreshing={atualizando} onRefresh={atualizar} testID="tela-consultas">
       <View style={styles.header}>
         <Text style={styles.titulo}>{titulo}</Text>
         {ehPaciente && (

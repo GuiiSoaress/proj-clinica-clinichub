@@ -8,9 +8,9 @@ import FotoPerfilCampo, { avisar } from '../../components/FotoPerfilCampo';
 import { colors, fonts } from '../../theme';
 import { useApp } from '../../context/AppContext';
 
-function Item({ titulo, onPress }) {
+function Item({ titulo, onPress, testID }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}>
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}>
       <Text style={styles.itemTexto}>{titulo}</Text>
       <Text style={styles.itemSeta}>›</Text>
     </Pressable>
@@ -20,7 +20,6 @@ function Item({ titulo, onPress }) {
 export default function Perfil({ navigation }) {
   const insets = useSafeAreaInsets();
   const { logout, bloquearSessao, usuario, fotoPacienteUri, atualizarFotoUsuario } = useApp();
-  const emBreve = (t) => () => avisar(t, 'Em breve.');
   const sair = async () => {
     await logout();
   };
@@ -71,7 +70,7 @@ export default function Perfil({ navigation }) {
           </>
         )}
         <Item titulo="Como chegar na clínica" onPress={() => navigation.navigate('ComoChegar')} />
-        <Item titulo="Dados pessoais" onPress={emBreve('Dados pessoais')} />
+        <Item testID="item-dados-pessoais" titulo="Dados pessoais" onPress={() => navigation.navigate('DadosPessoais')} />
         <Item titulo="Notificações e Lembretes" onPress={() => navigation.navigate('Notificacoes')} />
         <Pressable accessibilityRole="button" onPress={bloquearSessao} style={styles.bloquear}>
           <Icon name="fingerprint" size={20} color={colors.green} />

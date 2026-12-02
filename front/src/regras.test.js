@@ -8,6 +8,11 @@ import {
   validarSenha,
   validarLogin,
   validarMedico,
+  validarCadastroPaciente,
+  validarCpf,
+  mascararTelefone,
+  mascararCep,
+  mascararCpf,
   normalizarTelefone,
   formatarTelefone,
   contarSegmentosSms,
@@ -72,7 +77,8 @@ describe('validação do cadastro de médico', () => {
     crm: '513115',
     email: 'camila@clinica.com',
     telefone: '(11) 99999-8888',
-    cep: '01310100',
+    senhaProvisoria: 'temp123',
+    cep: '01310-100',
     logradouro: 'Av. Paulista',
     bairro: 'Bela Vista',
     cidade: 'São Paulo',
@@ -86,6 +92,7 @@ describe('validação do cadastro de médico', () => {
     expect(erros).toHaveProperty('crm', 'Campo obrigatório');
     expect(erros).toHaveProperty('email', 'Campo obrigatório');
     expect(erros).toHaveProperty('telefone', 'Campo obrigatório');
+    expect(erros).toHaveProperty('senhaProvisoria', 'Campo obrigatório');
     expect(erros).toHaveProperty('logradouro', 'Campo obrigatório');
     expect(erros).toHaveProperty('bairro', 'Campo obrigatório');
     expect(erros).toHaveProperty('cidade', 'Campo obrigatório');
@@ -101,6 +108,10 @@ describe('validação do cadastro de médico', () => {
     expect(validarMedico(valido)).toEqual({});
   });
 
+  it('recusa senha provisória com menos de 6 caracteres no cadastro', () => {
+    expect(validarMedico({ ...valido, senhaProvisoria: '12345' })).toHaveProperty('senhaProvisoria');
+  });
+
   it('recusa CRM fora de 4 a 6 dígitos numéricos', () => {
     expect(validarMedico({ ...valido, crm: '513115-SP' })).toHaveProperty('crm');
   });
@@ -111,6 +122,39 @@ describe('validação do cadastro de médico', () => {
 
   it('recusa e-mail preenchido sem arroba', () => {
     expect(validarMedico({ ...valido, email: 'medico.clinica.com' })).toHaveProperty('email');
+  });
+});
+
+describe('máscaras e cadastro de paciente', () => {
+  it('aplica máscara e limita caracteres de telefone, CEP e CPF', () => {
+    expect(mascararTelefone('11999998888777')).toBe('(11) 99999-8888');
+    expect(mascararTelefone('1132547000')).toBe('(11) 3254-7000');
+    expect(mascararCep('01310100999')).toBe('01310-100');
+    expect(mascararCpf('52998224725999')).toBe('529.982.247-25');
+  });
+
+  it('valida CPF com dígitos verificadores', () => {
+    expect(validarCpf('529.982.247-25')).toBeNull();
+    expect(validarCpf('111.111.111-11')).toBe('CPF inválido');
+    expect(validarCpf('123.456.789-00')).toBe('CPF inválido');
+  });
+
+  it('valida formulário completo de criação de conta de paciente', () => {
+    const pacienteValido = {
+      nome: 'Maria Oliveira',
+      email: 'maria@email.com',
+      cpf: '529.982.247-25',
+      telefone: '(11) 99999-8888',
+      senha: 'senha123',
+      confirmarSenha: 'senha123',
+      cep: '01310-100',
+      logradouro: 'Av. Paulista',
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      uf: 'SP',
+    };
+    expect(validarCadastroPaciente(pacienteValido)).toEqual({});
+    expect(validarCadastroPaciente({ ...pacienteValido, confirmarSenha: 'outra' })).toHaveProperty('confirmarSenha');
   });
 });
 

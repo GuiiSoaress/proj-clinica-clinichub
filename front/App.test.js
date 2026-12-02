@@ -10,6 +10,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react-nativ
 import * as SecureStore from 'expo-secure-store';
 import App from './App';
 import { agendarLembrete, cancelarLembrete } from './src/services/lembretes';
+import { definirTokenAtivo } from './src/services/api';
 import { configuracaoApi, TEMPO_LIMITE_MS } from './src/services/api';
 
 jest.mock('./src/services/lembretes', () => ({
@@ -57,6 +58,8 @@ const CONSULTAS_TESTE = [
   },
 ];
 
+let consultasEmMemoria = [];
+
 // "Servidor" falso compatível com os endpoints do backend Spring Boot.
 function apiFalsa(url, opcoes = {}) {
   const metodo = opcoes.method || 'GET';
@@ -68,7 +71,7 @@ function apiFalsa(url, opcoes = {}) {
       return Promise.resolve(
         resposta(200, {
           token: 'token-paciente',
-          usuario: { id: 3, nome: 'Paciente Teste', login, perfil: 'paciente', pacienteId: 10 },
+          usuario: { id: 3, nome: 'Paciente Teste', email: login, perfil: 'paciente', pacienteId: 10, precisaTrocarSenha: false },
         })
       );
     }
@@ -76,7 +79,15 @@ function apiFalsa(url, opcoes = {}) {
       return Promise.resolve(
         resposta(200, {
           token: 'token-medico',
-          usuario: { id: 2, nome: 'Dra Camila Rocha', login, perfil: 'medico', medicoId: 1 },
+          usuario: { id: 2, nome: 'Dra Camila Rocha', email: login, perfil: 'medico', medicoId: 1, precisaTrocarSenha: false },
+        })
+      );
+    }
+    if (login === 'novo.medico@clinichub.com' && senha === 'temp123') {
+      return Promise.resolve(
+        resposta(200, {
+          token: 'token-medico-novo',
+          usuario: { id: 4, nome: 'Dr Novo Medico', email: login, perfil: 'medico', medicoId: 2, precisaTrocarSenha: true },
         })
       );
     }
@@ -84,11 +95,55 @@ function apiFalsa(url, opcoes = {}) {
       return Promise.resolve(
         resposta(200, {
           token: 'token-recepcao',
-          usuario: { id: 1, nome: 'Recepção Admin', login, perfil: 'recepcao' },
+          usuario: { id: 1, nome: 'Recepção Admin', email: login, perfil: 'recepcao', precisaTrocarSenha: false },
         })
       );
     }
     return Promise.resolve(resposta(401, { mensagem: 'E-mail ou senha inválidos.' }));
+  }
+
+  if (caminho === '/cadastro' && metodo === 'POST') {
+    const body = JSON.parse(opcoes.body);
+    return Promise.resolve(
+      resposta(201, {
+        token: 'token-novo-paciente',
+        usuario: { id: 9, nome: body.nome, email: body.email, perfil: 'paciente', pacienteId: 99, precisaTrocarSenha: false },
+      })
+    );
+  }
+
+  if (caminho === '/perfil/senha' && metodo === 'PUT') {
+    return Promise.resolve(
+      resposta(200, {
+        id: 4,
+        nome: 'Dr Novo Medico',
+        email: 'novo.medico@clinichub.com',
+        perfil: 'medico',
+        medicoId: 2,
+        precisaTrocarSenha: false,
+      })
+    );
+  }
+
+  if (caminho === '/perfil/dados' && metodo === 'GET') {
+    return Promise.resolve(
+      resposta(200, {
+        id: 3,
+        nome: 'Paciente Teste',
+        email: 'paciente@clinichub.com',
+        perfil: 'paciente',
+        cpf: '529.982.247-25',
+        telefone: '(11) 99999-8888',
+        endereco: {
+          cep: '01310100',
+          logradouro: 'Av. Paulista',
+          numero: '1200',
+          bairro: 'Bela Vista',
+          cidade: 'São Paulo',
+          uf: 'SP',
+        },
+      })
+    );
   }
 
   if (caminho === '/medicos' && metodo === 'GET') {
@@ -102,34 +157,58 @@ function apiFalsa(url, opcoes = {}) {
   }
 
   if (caminho === '/consultas' && metodo === 'GET') {
-    return Promise.resolve(resposta(200, { content: CONSULTAS_TESTE }));
+    return Promise.resolve(resposta(200, { content: consultasEmMemoria }));
+  }
+
+  if (/^\/consultas\/\d+$/.test(caminho) && metodo === 'GET') {
+    const id = Number(caminho.split('/').pop());
+    const encontrada = consultasEmMemoria.find((c) => c.id === id);
+    return Promise.resolve(resposta(encontrada ? 200 : 404, encontrada || {}));
   }
 
   if (caminho === '/consultas' && metodo === 'POST') {
     const body = JSON.parse(opcoes.body);
     const med = MEDICOS_TESTE.find((m) => m.id === Number(body.idMedico)) || MEDICOS_TESTE[0];
-    return Promise.resolve(
-      resposta(201, {
-        id: 202,
-        idMedico: med.id,
-        medicoNome: med.nome,
-        especialidade: med.especialidade,
-        idPaciente: body.idPaciente || 10,
-        pacienteNome: 'Paciente Teste',
-        data: body.data,
-        status: 'proxima',
-      })
+    const criada = {
+      id: 202,
+      idMedico: med.id,
+      medicoNome: med.nome,
+      especialidade: med.especialidade,
+      idPaciente: body.idPaciente || 10,
+      pacienteNome: 'Paciente Teste',
+      data: body.data,
+      status: 'proxima',
+    };
+    consultasEmMemoria = [...consultasEmMemoria, criada];
+    return Promise.resolve(resposta(201, criada));
+  }
+
+  if (/^\/consultas\/\d+\/concluir$/.test(caminho) && metodo === 'PUT') {
+    const id = Number(caminho.split('/')[2]);
+    consultasEmMemoria = consultasEmMemoria.map((c) =>
+      c.id === id ? { ...c, status: 'concluida' } : c
     );
+    const atual = consultasEmMemoria.find((c) => c.id === id);
+    return Promise.resolve(resposta(200, atual || {}));
   }
 
   if (/^\/consultas\/\d+$/.test(caminho) && metodo === 'PUT') {
+    const id = Number(caminho.split('/').pop());
     const body = JSON.parse(opcoes.body);
-    return Promise.resolve(
-      resposta(200, { ...CONSULTAS_TESTE[0], data: body.data })
+    consultasEmMemoria = consultasEmMemoria.map((c) =>
+      c.id === id ? { ...c, data: body.data } : c
     );
+    const atual = consultasEmMemoria.find((c) => c.id === id) || { ...CONSULTAS_TESTE[0], data: body.data };
+    return Promise.resolve(resposta(200, atual));
   }
 
   if (caminho === '/consultas' && metodo === 'DELETE') {
+    const body = JSON.parse(opcoes.body);
+    consultasEmMemoria = consultasEmMemoria.map((c) =>
+      c.id === Number(body.idConsulta)
+        ? { ...c, status: 'cancelada', motivoCancelamento: body.motivo }
+        : c
+    );
     return Promise.resolve(resposta(204, {}));
   }
 
@@ -139,6 +218,8 @@ function apiFalsa(url, opcoes = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
   SecureStore.__limpar();
+  definirTokenAtivo(null);
+  consultasEmMemoria = CONSULTAS_TESTE.map((c) => ({ ...c }));
   global.fetch = jest.fn(apiFalsa);
   agendarLembrete.mockResolvedValue({ agendado: true, identificador: 'n1' });
   cancelarLembrete.mockResolvedValue(true);
@@ -399,5 +480,47 @@ describe('jornada completa', () => {
     // Escolhas anteriores foram limpas: nenhum médico marcado, botão bloqueado
     expect(screen.getByTestId('medico-2')).not.toBeSelected();
     expect(screen.getByTestId('botao-agendar')).toBeDisabled();
+  });
+});
+
+// ---------------------------------------------------------------- novos fluxos
+describe('primeiro acesso do médico, conclusão de consulta e dados pessoais', () => {
+  it('médico com senha provisória precisa definir nova senha antes de acessar o app', async () => {
+    await abrirApp();
+    await preencherLogin('novo.medico@clinichub.com', 'temp123');
+
+    expect(await screen.findByTestId('tela-definir-nova-senha', {}, TETO)).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId('campo-nova-senha'), 'novaSenha123');
+    await fireEvent.changeText(screen.getByTestId('campo-confirmar-nova-senha'), 'novaSenha123');
+    await fireEvent.press(screen.getByTestId('botao-salvar-nova-senha'));
+
+    expect(await screen.findByTestId('tela-inicio', {}, TETO)).toBeOnTheScreen();
+  });
+
+  it('médico marca consulta como concluída e ela vai para a aba Concluídas', async () => {
+    await entrar('camila@clinichub.com', '123456');
+    await fireEvent.press(screen.getByTestId('atalho-consultas'));
+    await screen.findByTestId('tela-consultas', {}, TETO);
+    await fireEvent.press(await screen.findByTestId('consulta-101', {}, TETO));
+    await screen.findByTestId('tela-confirmada', {}, TETO);
+
+    await fireEvent.press(screen.getByTestId('botao-concluir-consulta'));
+    await fireEvent.press(screen.getByTestId('botao-confirmar-conclusao'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('titulo-confirmada')).toHaveTextContent('Consulta Concluída');
+    }, TETO);
+    expect(screen.queryByTestId('botao-cancelar')).toBeNull();
+  });
+
+  it('exibe os dados pessoais do usuário na área do Perfil', async () => {
+    await entrar();
+    await fireEvent.press(screen.getByTestId('atalho-perfil'));
+    await screen.findByTestId('tela-perfil', {}, TETO);
+
+    await fireEvent.press(screen.getByTestId('item-dados-pessoais'));
+    expect(await screen.findByTestId('tela-dados-pessoais', {}, TETO)).toBeOnTheScreen();
+    expect(await screen.findByTestId('dado-cpf', {}, TETO)).toHaveTextContent('529.982.247-25');
+    expect(screen.getByTestId('dado-cidade-uf')).toHaveTextContent('São Paulo - SP');
   });
 });

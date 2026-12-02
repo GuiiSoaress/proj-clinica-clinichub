@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useMemo, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { AppState } from 'react-native';
 import { UNIDADE, rotuloEspecialidade } from '../data/clinica';
 import { recuperarSessao, limparSessao, salvarSessao } from '../services/sessao';
-import { apiFetch, get, post, put, del } from '../services/api';
+import { apiFetch, definirTokenAtivo, get, post, put, del } from '../services/api';
 import { agendarLembrete, cancelarLembrete, sincronizarLembretes } from '../services/lembretes';
 import { manterRegistroAtualizado } from '../services/push';
 
@@ -56,36 +57,57 @@ export function AppProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [token, setToken] = useState(null);
   const [verificandoSessao, setVerificandoSessao] = useState(true);
+  const carregandoRef = useRef(false);
 
   const carregarDadosApi = useCallback(async () => {
-    const [resMedicos, resConsultas] = await Promise.allSettled([
-      get('/medicos?size=100'),
-      get('/consultas?size=100'),
-    ]);
+    if (carregandoRef.current) return;
+    carregandoRef.current = true;
+    try {
+      const [resMedicos, resConsultas] = await Promise.allSettled([
+        get('/medicos?size=100'),
+        get('/consultas?size=100'),
+      ]);
 
-    if (resMedicos.status === 'fulfilled' && resMedicos.value) {
-      const listaM = Array.isArray(resMedicos.value) ? resMedicos.value : resMedicos.value.content;
-      if (Array.isArray(listaM)) {
-        setMedicos(listaM.map(normalizarMedico));
+      if (resMedicos.status === 'fulfilled' && resMedicos.value) {
+        const listaM = Array.isArray(resMedicos.value) ? resMedicos.value : resMedicos.value.content;
+        if (Array.isArray(listaM)) {
+          setMedicos(listaM.map(normalizarMedico));
+        }
       }
-    }
-    if (resConsultas.status === 'fulfilled' && resConsultas.value) {
-      const listaC = Array.isArray(resConsultas.value) ? resConsultas.value : resConsultas.value.content;
-      if (Array.isArray(listaC)) {
-        setConsultas(listaC.map(normalizarConsulta));
+      if (resConsultas.status === 'fulfilled' && resConsultas.value) {
+        const listaC = Array.isArray(resConsultas.value) ? resConsultas.value : resConsultas.value.content;
+        if (Array.isArray(listaC)) {
+          const normalizadas = listaC.map(normalizarConsulta);
+          setConsultas((anteriores) =>
+            normalizadas.map((nova) => {
+              const antiga = anteriores.find((a) => String(a.id) === String(nova.id));
+              return {
+                ...nova,
+                lembrete: nova.status === 'proxima' ? antiga?.lembrete || null : null,
+              };
+            })
+          );
+        }
       }
+    } finally {
+      carregandoRef.current = false;
     }
   }, []);
 
   useEffect(() => {
     if (!token) return undefined;
-    let ativo = true;
 
     manterRegistroAtualizado();
     carregarDadosApi().catch(() => {});
 
+    const subAppState = AppState?.addEventListener?.('change', (estado) => {
+      if (estado === 'active') {
+        carregarDadosApi().catch(() => {});
+      }
+    });
+
     return () => {
-      ativo = false;
+      subAppState?.remove?.();
     };
   }, [token, carregarDadosApi]);
 
@@ -105,15 +127,31 @@ export function AppProvider({ children }) {
     if (!sessao || !sessao.token) {
       throw new Error('Nenhuma sessão salva encontrada para destrancar.');
     }
-    setToken(sessao.token);
-    setUsuario(sessao.usuario || null);
-    if (sessao.usuario?.fotoUri) {
-      setFotoPacienteUri(sessao.usuario.fotoUri);
+    definirTokenAtivo(sessao.token);
+    let dadosUsuario = sessao.usuario || null;
+    try {
+      const perfilAtual = await get('/perfil');
+      if (perfilAtual) {
+        dadosUsuario = perfilAtual;
+        await salvarSessao(sessao.token, dadosUsuario);
+      }
+    } catch (e) {
+      if (e?.status === 401) {
+        definirTokenAtivo(null);
+        await limparSessao();
+        throw new Error('Sua sessão expirou. Entre novamente com e-mail e senha.');
+      }
     }
-    return sessao;
+    setToken(sessao.token);
+    setUsuario(dadosUsuario);
+    if (dadosUsuario?.fotoUri) {
+      setFotoPacienteUri(dadosUsuario.fotoUri);
+    }
+    return { token: sessao.token, usuario: dadosUsuario };
   };
 
   const bloquearSessao = () => {
+    definirTokenAtivo(null);
     setToken(null);
     setUsuario(null);
   };
@@ -121,6 +159,7 @@ export function AppProvider({ children }) {
   const login = async (email, senha) => {
     const resposta = await apiFetch('/login', {
       method: 'POST',
+      semAuth: true,
       body: JSON.stringify({ login: email.trim(), senha }),
     });
 
@@ -139,6 +178,7 @@ export function AppProvider({ children }) {
     const dados = await resposta.json();
     let dadosUsuario = dados.usuario;
 
+    definirTokenAtivo(dados.token);
     await salvarSessao(dados.token, dadosUsuario);
     if (!dadosUsuario) {
       dadosUsuario = await get('/perfil');
@@ -149,6 +189,39 @@ export function AppProvider({ children }) {
     setUsuario(dadosUsuario);
     setFotoPacienteUri(dadosUsuario?.fotoUri || null);
   };
+
+  const cadastrarPaciente = async (dadosCadastro) => {
+    const dados = await post('/cadastro', dadosCadastro, { semAuth: true });
+    const dadosUsuario = dados.usuario;
+    definirTokenAtivo(dados.token);
+    await salvarSessao(dados.token, dadosUsuario);
+    setToken(dados.token);
+    setUsuario(dadosUsuario);
+    setFotoPacienteUri(dadosUsuario?.fotoUri || null);
+    return dadosUsuario;
+  };
+
+  const definirNovaSenha = async (novaSenha, senhaAtual = null) => {
+    const atualizado = await put('/perfil/senha', {
+      ...(senhaAtual ? { senhaAtual } : {}),
+      novaSenha,
+    });
+    const usuarioAtualizado = { ...usuario, ...atualizado, precisaTrocarSenha: false };
+    setUsuario(usuarioAtualizado);
+    if (token) {
+      await salvarSessao(token, usuarioAtualizado);
+    }
+    return usuarioAtualizado;
+  };
+
+  const buscarDadosPessoais = useCallback(async () => {
+    return get('/perfil/dados');
+  }, []);
+
+  const buscarMedicoPorId = useCallback(async (id) => {
+    const dados = await get(`/medicos/${id}`);
+    return normalizarMedico(dados);
+  }, []);
 
   const atualizarFotoUsuario = async (uri) => {
     await put('/perfil/foto', { fotoUri: uri });
@@ -193,7 +266,42 @@ export function AppProvider({ children }) {
     return get(`/medicos/${medicoId}/horarios?data=${formatarDataIsoDia(data)}`);
   }, []);
 
+  const recarregarConsulta = useCallback(async (id) => {
+    const atual = await get(`/consultas/${id}`);
+    if (!atual || atual.id == null) return null;
+    const normalizada = normalizarConsulta(atual);
+    setConsultas((lista) => {
+      const existe = lista.some((c) => String(c.id) === String(normalizada.id));
+      if (!existe) return [...lista, normalizada];
+      return lista.map((c) =>
+        String(c.id) === String(normalizada.id)
+          ? {
+              ...c,
+              ...normalizada,
+              lembrete: normalizada.status === 'proxima' ? c.lembrete || null : null,
+            }
+          : c
+      );
+    });
+    return normalizada;
+  }, []);
+
+  const concluirConsulta = async (id) => {
+    const atualizadaApi = await put(`/consultas/${id}/concluir`);
+    await cancelarLembrete(id);
+    const normalizada = atualizadaApi ? normalizarConsulta(atualizadaApi) : null;
+    setConsultas((atual) =>
+      atual.map((c) =>
+        String(c.id) === String(id)
+          ? { ...c, ...(normalizada || {}), status: 'concluida', lembrete: null }
+          : c
+      )
+    );
+    return normalizada;
+  };
+
   const logout = async () => {
+    definirTokenAtivo(null);
     await limparSessao();
     setToken(null);
     setUsuario(null);
@@ -209,10 +317,16 @@ export function AppProvider({ children }) {
       token,
       verificandoSessao,
       login,
+      cadastrarPaciente,
+      definirNovaSenha,
+      buscarDadosPessoais,
+      buscarMedicoPorId,
       logout,
       destrancarSessao,
       bloquearSessao,
       carregarDadosApi,
+      recarregarConsulta,
+      concluirConsulta,
       fotoPacienteUri,
       atualizarFotoUsuario,
       medicos,

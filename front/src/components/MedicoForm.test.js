@@ -6,10 +6,15 @@ import { Alert } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import MedicoForm from './MedicoForm';
 import { tirarFoto, CameraPermissaoNegada } from '../services/camera';
+import { buscarEnderecoPorCep } from '../services/viacep';
 
 jest.mock('../services/camera', () => ({
   ...jest.requireActual('../services/camera'),
   tirarFoto: jest.fn(),
+}));
+
+jest.mock('../services/viacep', () => ({
+  buscarEnderecoPorCep: jest.fn(),
 }));
 
 let onSave;
@@ -17,6 +22,15 @@ let navigation;
 
 beforeEach(() => {
   tirarFoto.mockReset();
+  buscarEnderecoPorCep.mockReset();
+  buscarEnderecoPorCep.mockResolvedValue({
+    cep: '01310-100',
+    logradouro: 'Av. Paulista',
+    bairro: 'Bela Vista',
+    cidade: 'São Paulo',
+    uf: 'SP',
+    complemento: '',
+  });
   onSave = jest.fn(async (dados) => ({ ...dados, id: 99 }));
   navigation = { goBack: jest.fn() };
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -30,12 +44,9 @@ async function preencherObrigatorios() {
   await fireEvent.changeText(screen.getByTestId('campo-nome'), 'Dra Paula Teste');
   await fireEvent.changeText(screen.getByTestId('campo-crm'), '123456');
   await fireEvent.changeText(screen.getByTestId('campo-email'), 'paula@clinica.com');
-  await fireEvent.changeText(screen.getByTestId('campo-telefone'), '(11) 99999-8888');
+  await fireEvent.changeText(screen.getByTestId('campo-senha-provisoria'), 'temp123');
+  await fireEvent.changeText(screen.getByTestId('campo-telefone'), '11999998888');
   await fireEvent.changeText(screen.getByTestId('campo-cep'), '01310100');
-  await fireEvent.changeText(screen.getByTestId('campo-logradouro'), 'Av. Paulista');
-  await fireEvent.changeText(screen.getByTestId('campo-bairro'), 'Bela Vista');
-  await fireEvent.changeText(screen.getByTestId('campo-cidade'), 'São Paulo');
-  await fireEvent.changeText(screen.getByTestId('campo-uf'), 'SP');
 }
 
 describe('Cadastro de médico — câmera com defeito', () => {
@@ -111,5 +122,39 @@ describe('Cadastro de médico — câmera com defeito', () => {
     await preencherObrigatorios();
     await fireEvent.press(screen.getByTestId('botao-salvar-medico'));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ fotoUri: 'file:///fotos/medico.jpg' }));
+  });
+
+  it('mascara telefone e CEP, preenche endereço pelo ViaCEP e permite editar especialidade', async () => {
+    await render(<MedicoForm onSave={onSave} navigation={navigation} />);
+    await fireEvent.changeText(screen.getByTestId('campo-telefone'), '119999988889999');
+    expect(screen.getByTestId('campo-telefone').props.value).toBe('(11) 99999-8888');
+
+    await fireEvent.changeText(screen.getByTestId('campo-cep'), '01310100');
+    expect(screen.getByTestId('campo-cep').props.value).toBe('01310-100');
+    expect(buscarEnderecoPorCep).toHaveBeenCalledWith('01310100');
+    expect(screen.getByTestId('campo-logradouro').props.value).toBe('Av. Paulista');
+    expect(screen.getByTestId('campo-bairro').props.value).toBe('Bela Vista');
+    expect(screen.getByTestId('campo-cidade').props.value).toBe('São Paulo');
+    expect(screen.getByTestId('campo-uf').props.value).toBe('SP');
+  });
+
+  it('permite alterar especialidade no modo edição', async () => {
+    const medicoExistente = {
+      id: 7,
+      nome: 'Dra Paula',
+      crm: '123456',
+      email: 'paula@clinica.com',
+      telefone: '11999998888',
+      especialidade: 'Cardiologia',
+      especialidadeCodigo: 'CARDIOLOGIA',
+      endereco: { cep: '01310100', logradouro: 'Av. Paulista', bairro: 'Bela Vista', cidade: 'São Paulo', uf: 'SP' },
+    };
+
+    await render(<MedicoForm medico={medicoExistente} onSave={onSave} navigation={navigation} />);
+    expect(screen.queryByTestId('campo-senha-provisoria')).toBeNull();
+    await fireEvent(screen.getByTestId('campo-especialidade'), 'valueChange', 'ORTOPEDIA');
+    await fireEvent.press(screen.getByTestId('botao-salvar-medico'));
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 7, especialidade: 'ORTOPEDIA' }));
   });
 });

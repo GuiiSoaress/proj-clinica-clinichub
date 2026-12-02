@@ -13,12 +13,15 @@ import { AppProvider, useApp } from './src/context/AppContext';
 import { colors } from './src/theme';
 import Login from './src/screens/Login/Login';
 import LoginBiometrico from './src/screens/Login/LoginBiometrico';
+import Cadastro from './src/screens/Login/Cadastro';
+import DefinirNovaSenha from './src/screens/Login/DefinirNovaSenha';
 import Inicio from './src/screens/Inicio/Inicio';
 import Agendar from './src/screens/Agendar/Agendar';
 import Confirmar from './src/screens/Confirmar/Confirmar';
 import Confirmada from './src/screens/Confirmada/Confirmada';
 import Consultas from './src/screens/Consultas/Consultas';
 import Perfil from './src/screens/Perfil/Perfil';
+import DadosPessoais from './src/screens/Perfil/DadosPessoais';
 import SinaisVitais from './src/screens/Consulta/SinaisVitais';
 import MapaClinica from './src/screens/Clinica/MapaClinica';
 import CadastroEdicaoMedicoScreen from './src/screens/Medico/CadastroEdicaoMedicoScreen';
@@ -129,7 +132,10 @@ function RootNavigator() {
           },
         }}
       >
-        {token ? (
+        {token && usuario?.precisaTrocarSenha ? (
+          // === PRIMEIRO ACESSO: redefinição obrigatória da senha provisória ===
+          <Stack.Screen name="DefinirNovaSenha" component={DefinirNovaSenha} />
+        ) : token ? (
           // === ROTAS PRIVADAS (Filtradas por perfil: paciente | medico | recepcao) ===
           <>
             <Stack.Screen name="Inicio" component={Inicio} />
@@ -142,6 +148,7 @@ function RootNavigator() {
             <Stack.Screen name="Confirmada" component={Confirmada} />
             <Stack.Screen name="Consultas" component={Consultas} />
             <Stack.Screen name="Perfil" component={Perfil} />
+            <Stack.Screen name="DadosPessoais" component={DadosPessoais} />
             <Stack.Screen name="SinaisVitais" component={SinaisVitais} />
             <Stack.Screen name="ComoChegar" component={MapaClinica} />
             <Stack.Screen name="Notificacoes" component={NotificacoesScreen} />
@@ -158,6 +165,7 @@ function RootNavigator() {
           <>
             <Stack.Screen name="LoginBiometrico" component={LoginBiometrico} />
             <Stack.Screen name="Login" component={Login} />
+            <Stack.Screen name="Cadastro" component={Cadastro} />
           </>
         )}
       </Stack.Navigator>

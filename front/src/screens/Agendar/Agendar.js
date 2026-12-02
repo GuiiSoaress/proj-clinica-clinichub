@@ -1,5 +1,5 @@
 // src/screens/Agendar/Agendar.js
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import Icon from '../../components/Icons';
 import { Screen, Botao, MedicoAvatar } from '../../components/Layout';
@@ -9,12 +9,29 @@ import { filtrarMedicos } from '../../regras';
 import { colors, fonts } from '../../theme';
 
 export default function Agendar({ navigation }) {
-  const { usuario, medicos: listaMedicos, medicoSelecionado, setMedicoSelecionado, excluirMedico } = useApp();
+  const { usuario, medicos: listaMedicos, medicoSelecionado, setMedicoSelecionado, excluirMedico, carregarDadosApi } = useApp();
   const ehRecepcao = usuario?.perfil === 'recepcao';
   const [busca, setBusca] = useState('');
   const [especialidade, setEspecialidade] = useState(null);
   const [confirmandoExclusaoId, setConfirmandoExclusaoId] = useState(null);
   const [erroAcao, setErroAcao] = useState(null);
+  const [atualizando, setAtualizando] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.('focus', () => {
+      carregarDadosApi?.().catch(() => {});
+    });
+    return unsubscribe;
+  }, [navigation, carregarDadosApi]);
+
+  const atualizar = async () => {
+    setAtualizando(true);
+    try {
+      await carregarDadosApi?.();
+    } finally {
+      setAtualizando(false);
+    }
+  };
 
   // Regra de filtro em função pura (src/regras.js), testada sem tela.
   const medicos = useMemo(
@@ -39,6 +56,8 @@ export default function Agendar({ navigation }) {
     <Screen
       navigation={navigation}
       tab={ehRecepcao ? 'Perfil' : 'Agendar'}
+      refreshing={atualizando}
+      onRefresh={atualizar}
       testID="tela-agendar"
       footer={
         !ehRecepcao ? (
