@@ -23,6 +23,7 @@ import Consultas from './src/screens/Consultas/Consultas';
 import Perfil from './src/screens/Perfil/Perfil';
 import DadosPessoais from './src/screens/Perfil/DadosPessoais';
 import SinaisVitais from './src/screens/Consulta/SinaisVitais';
+import EnviarSms from './src/screens/Consulta/EnviarSms';
 import MapaClinica from './src/screens/Clinica/MapaClinica';
 import CadastroEdicaoMedicoScreen from './src/screens/Medico/CadastroEdicaoMedicoScreen';
 import NotificacoesScreen from './src/screens/Notificacoes/NotificacoesScreen';
@@ -152,6 +153,9 @@ function RootNavigator() {
             <Stack.Screen name="SinaisVitais" component={SinaisVitais} />
             <Stack.Screen name="ComoChegar" component={MapaClinica} />
             <Stack.Screen name="Notificacoes" component={NotificacoesScreen} />
+            {(perfil === 'recepcao' || perfil === 'medico') && (
+              <Stack.Screen name="EnviarSms" component={EnviarSms} />
+            )}
             {perfil === 'recepcao' && (
               <>
                 <Stack.Screen name="Medicos" component={Agendar} />

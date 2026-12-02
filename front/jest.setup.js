@@ -54,3 +54,9 @@ jest.mock('react-native-maps', () => {
   const MockComp = ({ children, ...props }) => React.createElement(View, props, children);
   return { __esModule: true, default: MockMapView, Marker: MockComp, Callout: MockComp };
 });
+
+// SMS: sem módulo nativo no Jest; testes específicos podem sobrescrever os espiões.
+jest.mock('expo-sms', () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  sendSMSAsync: jest.fn(async () => ({ result: 'unknown' })),
+}));

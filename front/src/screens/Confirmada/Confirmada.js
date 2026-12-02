@@ -211,6 +211,19 @@ export default function Confirmada({ navigation, route }) {
           titulo={ehPaciente ? 'Minhas Consultas' : ehMedico ? 'Minha Agenda' : 'Atendimentos'}
           onPress={() => navigation.navigate('Consultas')}
         />
+        {(ehRecepcao || ehMedico) && (
+          <Botao
+            testID="botao-enviar-sms"
+            titulo="Avisar paciente por SMS"
+            variante="branco"
+            onPress={() =>
+              navigation.navigate('EnviarSms', {
+                consulta,
+                tipoInicial: cancelada ? 'cancelamento' : 'lembrete',
+              })
+            }
+          />
+        )}
         {emAberto && ehPaciente && (
           <Botao
             testID="botao-remarcar"
