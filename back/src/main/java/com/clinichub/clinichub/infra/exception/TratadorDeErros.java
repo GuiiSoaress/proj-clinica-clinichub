@@ -60,6 +60,11 @@ public class TratadorDeErros {
                 .body(new DadosErro("Já existe um cadastro com os dados informados (e-mail, CPF ou CRM)."));
     }
 
+    @ExceptionHandler(SmsGatewayException.class)
+    public ResponseEntity<DadosErro> tratarErroGatewaySms(SmsGatewayException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new DadosErro(ex.getMessage()));
+    }
+
     private record DadosErroValidacao(String campo, String mensagem) {
         public DadosErroValidacao(FieldError erro) {
             this(erro.getField(), erro.getDefaultMessage());

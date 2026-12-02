@@ -54,8 +54,10 @@ public class SecurityConfigurations {
                     req.requestMatchers(HttpMethod.PUT, "/pacientes/**").hasRole("RECEPCAO");
                     req.requestMatchers(HttpMethod.DELETE, "/pacientes/**").hasRole("RECEPCAO");
                     req.requestMatchers(HttpMethod.POST, "/consultas").hasRole("PACIENTE");
+                    req.requestMatchers(HttpMethod.POST, "/consultas/*/sms").hasAnyRole("RECEPCAO", "MEDICO");
                     req.requestMatchers(HttpMethod.PUT, "/consultas/*/concluir").hasRole("MEDICO");
                     req.requestMatchers(HttpMethod.PUT, "/consultas/**").hasRole("PACIENTE");
+                    req.requestMatchers(HttpMethod.GET, "/sms/**").hasAnyRole("RECEPCAO", "MEDICO");
                     req.requestMatchers(HttpMethod.GET, "/agenda/consultas").hasRole("RECEPCAO");
                     req.anyRequest().authenticated();
                 })

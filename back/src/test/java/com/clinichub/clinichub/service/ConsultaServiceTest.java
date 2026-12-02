@@ -57,6 +57,9 @@ class ConsultaServiceTest {
     @Mock
     private PacienteRepository pacienteRepository;
 
+    @Mock
+    private SmsService smsService;
+
     @InjectMocks
     private ValidadorHorarioFuncionamentoClinica validadorHorarioFuncionamento;
 
@@ -86,6 +89,8 @@ class ConsultaServiceTest {
                 consultaRepository,
                 medicoRepository,
                 pacienteRepository,
+                null,
+                smsService,
                 List.of(
                         validadorHorarioFuncionamento,
                         validadorHorarioAntecedenciaAgendamento,
@@ -352,6 +357,26 @@ class ConsultaServiceTest {
         assertEquals("concluida", concluida.status());
         assertThrows(ValidacaoException.class,
                 () -> consultaService.cancelar(new DadosCancelamentoConsulta(5L, MotivoCancelamento.OUTROS), medicoDono));
+    }
+
+    @Test
+    void deveDispararSmsQuandoClinicaCancelaOuRemarcaENaoQuandoPacienteCancela() {
+        var medicoUser = new Usuario(2L, "m@c.com", "h", "M1", PerfilUsuario.MEDICO, null, 1L, null);
+        var pacienteUser = new Usuario(10L, "p@c.com", "h", "P1", PerfilUsuario.PACIENTE, 1L, null, null);
+        var dataConsulta = LocalDateTime.now().plusHours(48);
+        var consulta = new Consulta(7L, medico(1L, Especialidade.CARDIOLOGIA), paciente(1L), dataConsulta, null);
+
+        when(consultaRepository.existsById(7L)).thenReturn(true);
+        when(consultaRepository.getReferenceById(7L)).thenReturn(consulta);
+
+        consultaService.cancelar(new DadosCancelamentoConsulta(7L, MotivoCancelamento.MEDICO_CANCELOU), medicoUser);
+        verify(smsService).notificarSilenciosamente("11988888888", "cancelamento", dataConsulta);
+
+        var consultaPaciente = new Consulta(8L, medico(1L, Especialidade.CARDIOLOGIA), paciente(1L), dataConsulta, null);
+        when(consultaRepository.existsById(8L)).thenReturn(true);
+        when(consultaRepository.getReferenceById(8L)).thenReturn(consultaPaciente);
+        consultaService.cancelar(new DadosCancelamentoConsulta(8L, MotivoCancelamento.PACIENTE_DESISTIU), pacienteUser);
+        org.mockito.Mockito.verifyNoMoreInteractions(smsService);
     }
 
 }
