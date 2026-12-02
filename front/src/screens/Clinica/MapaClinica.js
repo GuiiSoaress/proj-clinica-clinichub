@@ -23,7 +23,7 @@ import Icon, { MiniMap } from '../../components/Icons';
 const { default: MapView, Marker, Callout } =
   Platform.OS !== 'web' ? require('react-native-maps') : {};
 import { Botao } from '../../components/Layout';
-import { UNIDADE } from '../../data/mock';
+import { UNIDADE } from '../../data/clinica';
 import {
   COORDENADAS_CLINICA,
   REGIAO_INICIAL,

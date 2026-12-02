@@ -23,7 +23,7 @@ function descobrirHostApi() {
 
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||
-  `http://${descobrirHostApi()}:3001`;
+  `http://${descobrirHostApi()}:8080`;
 
 // Teto de espera por resposta da API. Sem ele, uma API lenta deixava a tela
 // presa em "Entrando..."/"Carregando..." para sempre (bug encontrado na Aula 14).
@@ -97,6 +97,13 @@ export async function apiFetch(endpoint, options = {}) {
   }
 }
 
+function extrairMensagemErro(dados, status) {
+  if (Array.isArray(dados) && dados.length > 0) {
+    return dados.map((d) => (d.campo ? `${d.campo}: ${d.mensagem}` : d.mensagem)).join(' · ');
+  }
+  return dados?.mensagem || dados?.erro || `Erro HTTP ${status}`;
+}
+
 async function requisitarJson(method, endpoint, corpo) {
   const options = { method };
   if (corpo !== undefined) {
@@ -112,7 +119,7 @@ async function requisitarJson(method, endpoint, corpo) {
   }
 
   if (!response.ok) {
-    const erro = new Error(dados?.erro || `Erro HTTP ${response.status}`);
+    const erro = new Error(extrairMensagemErro(dados, response.status));
     erro.status = response.status;
     throw erro;
   }
@@ -122,6 +129,6 @@ async function requisitarJson(method, endpoint, corpo) {
 export const get = (endpoint) => requisitarJson('GET', endpoint);
 export const post = (endpoint, corpo) => requisitarJson('POST', endpoint, corpo);
 export const put = (endpoint, corpo) => requisitarJson('PUT', endpoint, corpo);
-export const del = (endpoint) => requisitarJson('DELETE', endpoint);
+export const del = (endpoint, corpo) => requisitarJson('DELETE', endpoint, corpo);
 
 export default BASE_URL;

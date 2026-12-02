@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icons';
 import { Screen } from '../../components/Layout';
 import FotoPerfilCampo, { avisar } from '../../components/FotoPerfilCampo';
-import { PACIENTE } from '../../data/mock';
 import { colors, fonts } from '../../theme';
 import { useApp } from '../../context/AppContext';
 
@@ -26,8 +25,8 @@ export default function Perfil({ navigation }) {
     await logout();
   };
 
-  const nomeExibicao = usuario ? usuario.nome : PACIENTE.nome;
-  const papelExibicao = usuario && usuario.perfil ? usuario.perfil : PACIENTE.papel;
+  const nomeExibicao = usuario?.nome || 'Usuário';
+  const papelExibicao = usuario?.perfil || 'paciente';
   const fotoExibicao = usuario?.fotoUri || fotoPacienteUri || null;
   const ehRecepcao = usuario?.perfil === 'recepcao';
 

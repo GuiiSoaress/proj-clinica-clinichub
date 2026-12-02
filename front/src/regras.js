@@ -48,16 +48,24 @@ export function validarLogin(email, senha) {
 }
 
 /**
- * Valida os dados do formulário de médico.
+ * Valida os dados do formulário de médico conforme contrato do backend Spring.
  * Devolve um objeto { campo: mensagem } — vazio quando tudo está ok.
  */
 export function validarMedico(dados = {}) {
   const erros = {};
-  ['nome', 'especialidade', 'crm'].forEach((campo) => {
+  const obrigatorios = dados.id
+    ? ['nome', 'telefone']
+    : ['nome', 'especialidade', 'crm', 'email', 'telefone', 'logradouro', 'bairro', 'cep', 'cidade', 'uf'];
+
+  obrigatorios.forEach((campo) => {
     if (!dados[campo] || String(dados[campo]).trim() === '') {
       erros[campo] = 'Campo obrigatório';
     }
   });
+
+  if (!dados.id && dados.crm && !/^\d{4,6}$/.test(String(dados.crm).trim())) {
+    erros.crm = 'CRM deve conter de 4 a 6 dígitos numéricos';
+  }
 
   if (dados.email && String(dados.email).trim() && validarEmail(dados.email)) {
     erros.email = 'E-mail inválido';
@@ -65,6 +73,15 @@ export function validarMedico(dados = {}) {
 
   if (dados.telefone && String(dados.telefone).trim() && !normalizarTelefone(dados.telefone)) {
     erros.telefone = 'Telefone inválido. Use DDD + número, ex.: (11) 91234-5678';
+  }
+
+  const cepLimpo = String(dados.cep ?? '').replace(/\D/g, '');
+  if ((!dados.id || cepLimpo) && cepLimpo.length !== 8) {
+    erros.cep = 'CEP deve ter 8 dígitos';
+  }
+
+  if (dados.uf && String(dados.uf).trim() && !/^[A-Za-z]{2}$/.test(String(dados.uf).trim())) {
+    erros.uf = 'UF deve ter 2 letras';
   }
 
   return erros;

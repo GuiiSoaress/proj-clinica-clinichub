@@ -4,7 +4,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon, { MiniMap } from '../../components/Icons';
 import { Screen, Botao, MedicoAvatar } from '../../components/Layout';
 import { useApp, MESES } from '../../context/AppContext';
-import { HORARIOS, UNIDADE } from '../../data/mock';
+import { UNIDADE } from '../../data/clinica';
 import { validarAgendamento } from '../../regras';
 import { colors, fonts } from '../../theme';
 
@@ -49,7 +49,7 @@ export default function Confirmar({ navigation, route }) {
   const hoje = useMemo(() => inicioDoDia(new Date()), []);
   const [mesRef, setMesRef] = useState(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
   const [dataSel, setDataSel] = useState(hoje);
-  const [horaSel, setHoraSel] = useState(HORARIOS[1]);
+  const [horaSel, setHoraSel] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
 
@@ -195,7 +195,7 @@ export default function Confirmar({ navigation, route }) {
           )}
 
           <View style={styles.horarios}>
-            {HORARIOS.map((h) => {
+            {[].map((h) => {
               const ativo = h === horaSel;
               return (
                 <Pressable

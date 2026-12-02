@@ -4,7 +4,7 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import Icon from '../../components/Icons';
 import { Screen, Botao, MedicoAvatar } from '../../components/Layout';
 import { useApp } from '../../context/AppContext';
-import { ESPECIALIDADES } from '../../data/mock';
+import { ESPECIALIDADES } from '../../data/clinica';
 import { filtrarMedicos } from '../../regras';
 import { colors, fonts } from '../../theme';
 

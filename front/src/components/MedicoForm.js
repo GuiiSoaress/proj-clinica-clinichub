@@ -1,5 +1,5 @@
 // src/components/MedicoForm.js
-// Formulário de cadastro e edição de médico com foto de perfil via câmera (Aula 6).
+// Formulário de cadastro e edição de médico com foto de perfil via câmera e endereço completo.
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -15,17 +15,40 @@ import { Picker } from '@react-native-picker/picker';
 import { validarMedico } from '../regras';
 import FotoPerfilCampo, { avisar } from './FotoPerfilCampo';
 import { Botao } from './Layout';
-import { ESPECIALIDADES } from '../data/mock';
+import { ESPECIALIDADES_LISTA, codigoEspecialidade } from '../data/clinica';
 import { colors, fonts } from '../theme';
 
-// Estado inicial vazio para um novo médico
 const initialMedicoState = {
   nome: '',
-  especialidade: ESPECIALIDADES[0],
+  especialidade: ESPECIALIDADES_LISTA[0].codigo,
   crm: '',
   email: '',
   telefone: '',
+  cep: '',
+  logradouro: '',
+  numero: '',
+  complemento: '',
+  bairro: '',
+  cidade: '',
+  uf: '',
 };
+
+function mapearEstadoInicial(medico) {
+  if (!medico) return initialMedicoState;
+  const end = medico.endereco || {};
+  return {
+    ...initialMedicoState,
+    ...medico,
+    especialidade: codigoEspecialidade(medico.especialidade),
+    cep: end.cep || medico.cep || '',
+    logradouro: end.logradouro || medico.logradouro || '',
+    numero: end.numero || medico.numero || '',
+    complemento: end.complemento || medico.complemento || '',
+    bairro: end.bairro || medico.bairro || '',
+    cidade: end.cidade || medico.cidade || '',
+    uf: end.uf || medico.uf || '',
+  };
+}
 
 // Sub-componente fora do MedicoForm para evitar perda de foco ao digitar
 const ValidatedInput = ({ label, value, error, onChangeText, style, testID, ...props }) => (
@@ -44,8 +67,7 @@ const ValidatedInput = ({ label, value, error, onChangeText, style, testID, ...p
 );
 
 const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
-  // Inicializa os dados do formulário e a URI da foto com o que já existir no modo edição
-  const [formData, setFormData] = useState(medico ? { ...initialMedicoState, ...medico } : initialMedicoState);
+  const [formData, setFormData] = useState(() => mapearEstadoInicial(medico));
   const [fotoUri, setFotoUri] = useState(medico?.fotoUri || null);
   const [errors, setErrors] = useState({});
   const [salvando, setSalvando] = useState(false);
@@ -53,10 +75,8 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
   const isEditing = Boolean(medico);
   const buttonTitle = isEditing ? 'Concluir Edição' : 'Concluir Cadastro';
 
-  // Quando a prop `medico` muda, sincroniza também `fotoUri` para não manter a
-  // foto do médico anterior na tela.
   useEffect(() => {
-    setFormData(medico ? { ...initialMedicoState, ...medico } : initialMedicoState);
+    setFormData(mapearEstadoInicial(medico));
     setFotoUri(medico?.fotoUri || null);
     setErrors({});
   }, [medico]);
@@ -72,7 +92,6 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
     }
   };
 
-  // Regra de validação em função pura (src/regras.js), testada sem tela.
   const validate = () => {
     const newErrors = validarMedico(formData);
     setErrors(newErrors);
@@ -81,15 +100,30 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
 
   const handleSubmit = async () => {
     if (!validate()) {
-      avisar('Revise o formulário', 'Preencha nome, especialidade e CRM do médico e confira os campos destacados.');
+      avisar('Revise o formulário', 'Preencha todos os campos obrigatórios e confira os campos destacados.');
       return;
     }
 
     setSalvando(true);
     try {
+      const cepLimpo = String(formData.cep || '').replace(/\D/g, '');
       const dadosCompletos = {
-        ...formData,
+        ...(isEditing ? { id: medico.id } : {}),
+        nome: formData.nome.trim(),
+        especialidade: codigoEspecialidade(formData.especialidade),
+        crm: String(formData.crm || '').trim(),
+        email: String(formData.email || '').trim(),
+        telefone: String(formData.telefone || '').trim(),
         fotoUri,
+        endereco: {
+          logradouro: String(formData.logradouro || '').trim(),
+          bairro: String(formData.bairro || '').trim(),
+          cep: cepLimpo,
+          cidade: String(formData.cidade || '').trim(),
+          uf: String(formData.uf || '').trim().toUpperCase(),
+          numero: String(formData.numero || '').trim(),
+          complemento: String(formData.complemento || '').trim(),
+        },
       };
       await onSave(dadosCompletos);
       avisar(
@@ -116,7 +150,6 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Foto de perfil em destaque no topo do formulário */}
         <View style={styles.topoFoto}>
           <FotoPerfilCampo
             fotoUri={fotoUri}
@@ -148,11 +181,12 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
             <View style={styles.pickerWrapper}>
               <Picker
                 selectedValue={formData.especialidade}
+                enabled={!isEditing}
                 onValueChange={(val) => handleChange('especialidade', val)}
                 style={styles.picker}
               >
-                {ESPECIALIDADES.map((esp) => (
-                  <Picker.Item key={esp} label={esp} value={esp} />
+                {ESPECIALIDADES_LISTA.map((esp) => (
+                  <Picker.Item key={esp.codigo} label={esp.rotulo} value={esp.codigo} />
                 ))}
               </Picker>
             </View>
@@ -160,9 +194,11 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
 
           <ValidatedInput
             testID="campo-crm"
-            label="CRM *"
-            placeholder="Ex.: 513115-SP"
-            autoCapitalize="characters"
+            label="CRM (4 a 6 dígitos) *"
+            placeholder="Ex.: 513115"
+            keyboardType="number-pad"
+            maxLength={6}
+            editable={!isEditing}
             value={formData.crm}
             error={errors.crm}
             onChangeText={(text) => handleChange('crm', text)}
@@ -170,10 +206,11 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
 
           <ValidatedInput
             testID="campo-email"
-            label="E-mail (opcional)"
+            label="E-mail *"
             placeholder="medico@clinica.com"
             keyboardType="email-address"
             autoCapitalize="none"
+            editable={!isEditing}
             value={formData.email || ''}
             error={errors.email}
             onChangeText={(text) => handleChange('email', text)}
@@ -181,13 +218,88 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
 
           <ValidatedInput
             testID="campo-telefone"
-            label="Telefone (opcional)"
+            label="Telefone *"
             placeholder="(11) 99999-9999"
             keyboardType="phone-pad"
             value={formData.telefone || ''}
             error={errors.telefone}
             onChangeText={(text) => handleChange('telefone', text)}
           />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.secaoTitulo}>Endereço profissional</Text>
+
+          <ValidatedInput
+            testID="campo-cep"
+            label="CEP (8 dígitos) *"
+            placeholder="01310100"
+            keyboardType="number-pad"
+            maxLength={9}
+            value={formData.cep || ''}
+            error={errors.cep}
+            onChangeText={(text) => handleChange('cep', text)}
+          />
+
+          <ValidatedInput
+            testID="campo-logradouro"
+            label="Logradouro *"
+            placeholder="Av. Paulista"
+            value={formData.logradouro || ''}
+            error={errors.logradouro}
+            onChangeText={(text) => handleChange('logradouro', text)}
+          />
+
+          <View style={styles.linhaDupla}>
+            <ValidatedInput
+              testID="campo-numero"
+              label="Número"
+              placeholder="1200"
+              value={formData.numero || ''}
+              onChangeText={(text) => handleChange('numero', text)}
+              style={styles.metade}
+            />
+            <ValidatedInput
+              testID="campo-complemento"
+              label="Complemento"
+              placeholder="Sala 4"
+              value={formData.complemento || ''}
+              onChangeText={(text) => handleChange('complemento', text)}
+              style={styles.metade}
+            />
+          </View>
+
+          <ValidatedInput
+            testID="campo-bairro"
+            label="Bairro *"
+            placeholder="Bela Vista"
+            value={formData.bairro || ''}
+            error={errors.bairro}
+            onChangeText={(text) => handleChange('bairro', text)}
+          />
+
+          <View style={styles.linhaDupla}>
+            <ValidatedInput
+              testID="campo-cidade"
+              label="Cidade *"
+              placeholder="São Paulo"
+              value={formData.cidade || ''}
+              error={errors.cidade}
+              onChangeText={(text) => handleChange('cidade', text)}
+              style={{ flex: 2 }}
+            />
+            <ValidatedInput
+              testID="campo-uf"
+              label="UF *"
+              placeholder="SP"
+              autoCapitalize="characters"
+              maxLength={2}
+              value={formData.uf || ''}
+              error={errors.uf}
+              onChangeText={(text) => handleChange('uf', text)}
+              style={{ flex: 1 }}
+            />
+          </View>
         </View>
 
         <View style={styles.acoes}>
@@ -239,6 +351,13 @@ const styles = StyleSheet.create({
   },
   campo: {
     gap: 6,
+  },
+  linhaDupla: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  metade: {
+    flex: 1,
   },
   rotulo: {
     fontFamily: fonts.bold,
