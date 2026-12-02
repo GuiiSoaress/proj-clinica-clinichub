@@ -16,9 +16,9 @@ ClinicHub é um app mobile de agendamento de consultas para clínica médica. É
 
 | Pasta/arquivo | Conteúdo |
 |---|---|
-| `front/` | App Expo / React Native (único código existente hoje). |
-| `back/` | Só um `README.md` vazio; backend ainda não existe. |
-| `Docs/` | Plano de testes e relatório de bugs da Aula 14 (`A14_05_*.docx`, `A14_06_*.docx`), ADRs em `.docx` (001 serviço de mapas, 002 push notifications, 003 SMS), `004-bluetooth-modo-real.md` (como ativar o BLE real), `Link Figma.txt` e imagem do protótipo. |
+| `front/` | App Expo / React Native (`eas.json`, `.env.example`, sem dados simulados). |
+| `back/` | API REST Spring Boot 3 (Java 21, Spring Security + JWT, Flyway, MySQL 8) com `docker-compose.yml`, `Dockerfile` e `.env.example`. |
+| `Docs/` | Guias (`como-rodar.md`, `004-bluetooth-modo-real.md`), plano de testes e relatório de bugs da Aula 14 (`A14_05_*.docx`, `A14_06_*.docx`), ADRs em `.docx` (001 mapas, 002 push, 003 SMS), `Link Figma.txt` e imagem do protótipo. |
 | `README.md` | Descrição do projeto, squad e checklist de funcionalidades. |
 
 ## Decisões arquiteturais (ADRs em `Docs/`)
@@ -43,22 +43,27 @@ Os ADRs são do squad "Clinic Hub", datados de 03/09/2026. Todos seguem o mesmo 
 
 ## Estado atual
 
-- **Concluído:** projeto configurado e versionado no Git; as telas do paciente e médico implementadas a partir do protótipo; login com token via `front/servidor/auth-api.js` (porta 3001, `npm run auth-api`) e sessão no `expo-secure-store`.
+- **Concluído:** projeto configurado e versionado no Git; backend Spring Boot integrado em `back/` (porta 8080, JWT, RBAC para `PACIENTE`, `MEDICO` e `RECEPCAO`, MySQL 8 no Docker, migrations Flyway, horários disponíveis em `GET /medicos/{id}/horarios`, remarcação, sinais vitais, dispositivos push e agenda completa em `GET /agenda/consultas`); frontend sem `auth-api.js` nem `mock.js`, com navegação e permissões adaptadas por perfil e `eas.json` pronto para build.
 - **Periféricos (Aula 6):**
-  - **Câmera (`expo-image-picker`):** foto de perfil no cadastro/edição de médico (`MedicoForm.js` / `CadastroEdicaoMedicoScreen.js`) e no avatar do paciente (`Perfil.js` via `FotoPerfilCampo.js`).
+  - **Câmera (`expo-image-picker`):** foto de perfil no cadastro/edição de médico (`MedicoForm.js` / `CadastroEdicaoMedicoScreen.js`) e no avatar do usuário (`Perfil.js` via `FotoPerfilCampo.js`).
   - **Biometria (`expo-local-authentication`):** tela `LoginBiometrico.js` que destranca o token já salvo no `SecureStore` (com fallback sempre visível para e-mail e senha).
   - **GPS (`expo-location`):** service isolado `front/src/services/localizacao.js` (Haversine + `Accuracy.Balanced` + erro `PermissaoNegada`).
-- **Bluetooth (Aula 7):** tela `SinaisVitais` (aberta pelo card "Sinais vitais" da `Confirmada`, só em consultas `proxima`) + service `front/src/services/bluetooth.js` com modo simulado (ativo) e real (`react-native-ble-plx`, exige development build). A média vai para `POST /sinais-vitais` da auth-api. Guia de troca de modo: `Docs/004-bluetooth-modo-real.md`.
-- **Notificações Locais e Push (Aulas 8 e 9):** gerenciador de lembretes locais `lembretes.js` + push service `push.js` com persistência de token e navegação condicional ao tocar no lembrete.
+- **Bluetooth (Aula 7):** tela `SinaisVitais` (aberta pelo card "Sinais vitais" da `Confirmada`, só em consultas `proxima`) + service `front/src/services/bluetooth.js` com modo real por padrão (`EXPO_PUBLIC_BLE_SIMULADO=false`, exige development build; defina `true` no `.env` para simular no Expo Go). A média vai para `POST /sinais-vitais` da API. Guia: `Docs/004-bluetooth-modo-real.md`.
+- **Notificações Locais e Push (Aulas 8 e 9):** gerenciador de lembretes locais `lembretes.js` + push service `push.js` com persistência de token (`POST /dispositivos`) e navegação condicional ao tocar no lembrete.
 - **Multithreading (Aula 10):** detecção de conflitos de agenda cooperativa em fatias sem travar a interface (`processamento.js` e `useTarefaPesada.js`).
-- **Mapas (Aula 12):** tela `MapaClinica.js` (`react-native-maps`), initialRegion, fitToCoordinates com edgePadding, pinColor, acessibilidade via leitor de tela (accessibilityLabel, selectable) e delegação de rotas para o app nativo via deep linking (`geo:` / `maps:`).
-- **Em mock:** consultas e médicos iniciais caem no fallback de `front/src/data/mock.js` quando a API está offline, e horários vêm de `mock.js`; a agenda volumosa de 4.000 consultas da `auth-api.js` é gerada deterministicamente por `front/servidor/gerar-agenda-clinica.js`.
-- **Não iniciado:** backend real em `back/`, sincronização em background (Aula 11), SMS (Aula 13), testes E2E (Aula 14), build de produção (Aula 15).
+- **Mapas (Aula 12):** tela `MapaClinica.js` (`react-native-maps`), initialRegion, fitToCoordinates com edgePadding, pinColor, acessibilidade via leitor de tela (`accessibilityLabel`, `selectable`) e delegação de rotas para o app nativo via deep linking (`geo:` / `maps:`).
+- **Não iniciado:** sincronização em background (Aula 11), SMS automático via gateway (Aula 13), testes E2E em aparelho (Aula 14).
 
 ## Comandos
 
-Rodar sempre dentro de `front/`:
+Backend (`back/`):
+```
+docker compose up -d db
+.\mvnw.cmd spring-boot:run
+.\mvnw.cmd test -Dtest="ClinichubControllersTest,ConsultaServiceTest,SecurityAndJwtTest"
+```
 
+Frontend (`front/`):
 ```
 npm install
 npm start          # expo start (a: Android, w: web)

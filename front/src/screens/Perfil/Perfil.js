@@ -5,13 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icons';
 import { Screen } from '../../components/Layout';
 import FotoPerfilCampo, { avisar } from '../../components/FotoPerfilCampo';
-import { PACIENTE } from '../../data/mock';
 import { colors, fonts } from '../../theme';
 import { useApp } from '../../context/AppContext';
 
-function Item({ titulo, onPress }) {
+function Item({ titulo, onPress, testID }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}>
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.item, { opacity: pressed ? 0.85 : 1 }]}>
       <Text style={styles.itemTexto}>{titulo}</Text>
       <Text style={styles.itemSeta}>›</Text>
     </Pressable>
@@ -21,15 +20,16 @@ function Item({ titulo, onPress }) {
 export default function Perfil({ navigation }) {
   const insets = useSafeAreaInsets();
   const { logout, bloquearSessao, usuario, fotoPacienteUri, atualizarFotoUsuario } = useApp();
-  const emBreve = (t) => () => avisar(t, 'Em breve.');
   const sair = async () => {
     await logout();
   };
 
-  const nomeExibicao = usuario ? usuario.nome : PACIENTE.nome;
-  const papelExibicao = usuario && usuario.perfil ? usuario.perfil : PACIENTE.papel;
+  const nomeExibicao = usuario?.nome || 'Usuário';
+  const perfil = usuario?.perfil || 'paciente';
+  const ehRecepcao = perfil === 'recepcao';
+  const papelExibicao =
+    perfil === 'recepcao' ? 'Recepção (Admin)' : perfil === 'medico' ? 'Médico' : 'Paciente';
   const fotoExibicao = usuario?.fotoUri || fotoPacienteUri || null;
-  const ehRecepcao = usuario?.perfil === 'recepcao';
 
   return (
     <Screen navigation={navigation} tab="Perfil" contentStyle={{ paddingTop: 0 }} testID="tela-perfil">
@@ -58,13 +58,19 @@ export default function Perfil({ navigation }) {
       </View>
 
       <View style={styles.lista}>
-        <Item titulo="Minhas Consultas" onPress={() => navigation.navigate('Consultas')} />
+        <Item
+          titulo={perfil === 'medico' ? 'Minha Agenda' : ehRecepcao ? 'Atendimentos' : 'Minhas Consultas'}
+          onPress={() => navigation.navigate('Consultas')}
+        />
         {ehRecepcao && (
-          <Item titulo="Sincronizar agenda da clínica" onPress={() => navigation.navigate('SincronizarAgenda')} />
+          <>
+            <Item titulo="Médicos da clínica" onPress={() => navigation.navigate('Medicos')} />
+            <Item titulo="Cadastrar médico" onPress={() => navigation.navigate('CadastroEdicaoMedico')} />
+            <Item titulo="Sincronizar agenda da clínica" onPress={() => navigation.navigate('SincronizarAgenda')} />
+          </>
         )}
         <Item titulo="Como chegar na clínica" onPress={() => navigation.navigate('ComoChegar')} />
-        <Item titulo="Cadastrar médico" onPress={() => navigation.navigate('CadastroEdicaoMedico')} />
-        <Item titulo="Dados pessoais" onPress={emBreve('Dados pessoais')} />
+        <Item testID="item-dados-pessoais" titulo="Dados pessoais" onPress={() => navigation.navigate('DadosPessoais')} />
         <Item titulo="Notificações e Lembretes" onPress={() => navigation.navigate('Notificacoes')} />
         <Pressable accessibilityRole="button" onPress={bloquearSessao} style={styles.bloquear}>
           <Icon name="fingerprint" size={20} color={colors.green} />

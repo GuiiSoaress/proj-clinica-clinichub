@@ -2,9 +2,10 @@
 // Componentes de layout compartilhados: Screen (com barra de abas/rodapé fixo),
 // TabBar, Botao e MedicoAvatar.
 import React from 'react';
-import { View, Text, ScrollView, Pressable, Image, Platform, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, Image, Platform, StyleSheet, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icons';
+import { useApp } from '../context/AppContext';
 import { colors, fonts, shadowBar } from '../theme';
 
 export function iniciais(nome) {
@@ -34,6 +35,7 @@ export function Botao({ titulo, onPress, variante = 'primario', disabled, style,
 
 const botaoVariantes = {
   primario: { bg: colors.coral, cor: colors.ink },
+  sucesso: { bg: colors.green, cor: colors.white },
   branco: { bg: colors.white, cor: colors.ink },
   perigo: { bg: colors.dangerBg, cor: colors.danger },
 };
@@ -55,17 +57,33 @@ export function MedicoAvatar({ nome, fotoUri, size = 56 }) {
   );
 }
 
-const ABAS = [
-  { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
-  { rota: 'Agendar', rotulo: 'Agendar', icone: 'calendarPlus' },
-  { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
-];
+const ABAS_POR_PERFIL = {
+  paciente: [
+    { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
+    { rota: 'Agendar', rotulo: 'Agendar', icone: 'calendarPlus' },
+    { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
+  ],
+  medico: [
+    { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
+    { rota: 'Consultas', rotulo: 'Agenda', icone: 'clipboard' },
+    { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
+  ],
+  recepcao: [
+    { rota: 'Inicio', rotulo: 'Início', icone: 'home' },
+    { rota: 'Consultas', rotulo: 'Atendimentos', icone: 'clipboard' },
+    { rota: 'Perfil', rotulo: 'Perfil', icone: 'user' },
+  ],
+};
 
 export function TabBar({ ativa, navigation }) {
   const insets = useSafeAreaInsets();
+  const app = useApp();
+  const perfil = app?.usuario?.perfil || 'paciente';
+  const abas = ABAS_POR_PERFIL[perfil] || ABAS_POR_PERFIL.paciente;
+
   return (
     <View style={[styles.tabBar, shadowBar, { bottom: Math.max(insets.bottom, 12) + 12 }]}>
-      {ABAS.map((aba) => {
+      {abas.map((aba) => {
         const ativo = aba.rota === ativa;
         const cor = ativo ? colors.green : colors.muted2;
         return (
@@ -95,7 +113,7 @@ export function TabBar({ ativa, navigation }) {
  * Tela padrão: fundo bege, rolagem, barra de abas opcional (`tab`) e
  * rodapé fixo opcional (`footer`) posicionado acima da barra.
  */
-export function Screen({ navigation, tab, footer, children, contentStyle, scroll = true, testID }) {
+export function Screen({ navigation, tab, footer, children, contentStyle, scroll = true, refreshing = false, onRefresh, testID }) {
   const insets = useSafeAreaInsets();
   const base = Math.max(insets.bottom, 12);
   const tabAltura = tab ? 68 + 24 + base : base + 16;
@@ -104,7 +122,17 @@ export function Screen({ navigation, tab, footer, children, contentStyle, scroll
 
   const Container = scroll ? ScrollView : View;
   const containerProps = scroll
-    ? { showsVerticalScrollIndicator: false, keyboardShouldPersistTaps: 'handled' }
+    ? {
+        showsVerticalScrollIndicator: false,
+        keyboardShouldPersistTaps: 'handled',
+        ...(onRefresh
+          ? {
+              refreshControl: (
+                <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} colors={[colors.green]} tintColor={colors.green} />
+              ),
+            }
+          : {}),
+      }
     : {};
 
   return (

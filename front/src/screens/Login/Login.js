@@ -120,6 +120,16 @@ export default function Login({ navigation }) {
             disabled={entrando} 
           />
 
+          <Pressable
+            testID="botao-criar-conta"
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('Cadastro')}
+            style={styles.criarConta}
+            disabled={entrando}
+          >
+            <Text style={styles.criarContaTexto}>Não tem conta? Criar conta de paciente</Text>
+          </Pressable>
+
           {biometriaDisponivel && (
             <Pressable
               testID="botao-biometria"
@@ -152,5 +162,7 @@ const styles = StyleSheet.create({
   input: { height: 52, borderWidth: 1.5, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.bg, paddingHorizontal: 16, fontSize: 16, fontFamily: fonts.body, color: colors.ink },
   biometria: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   biometriaTexto: { fontFamily: fonts.medium, fontSize: 15, color: colors.green },
+  criarConta: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  criarContaTexto: { fontFamily: fonts.bold, fontSize: 15, color: colors.green, textDecorationLine: 'underline' },
   erro: { color: colors.coral, fontFamily: fonts.medium, fontSize: 14, marginBottom: 8 },
 });

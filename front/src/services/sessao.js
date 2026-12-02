@@ -5,23 +5,23 @@ import * as SecureStore from 'expo-secure-store';
 const CHAVE_SESSAO = 'clinica.sessao';
 
 async function gravarItem(chave, valor) {
-  if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-    localStorage.setItem(chave, valor);
+  if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
+    sessionStorage.setItem(chave, valor);
     return;
   }
   await SecureStore.setItemAsync(chave, valor);
 }
 
 async function lerItem(chave) {
-  if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-    return localStorage.getItem(chave);
+  if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
+    return sessionStorage.getItem(chave);
   }
   return SecureStore.getItemAsync(chave);
 }
 
 async function removerItem(chave) {
-  if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-    localStorage.removeItem(chave);
+  if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
+    sessionStorage.removeItem(chave);
     return;
   }
   await SecureStore.deleteItemAsync(chave);

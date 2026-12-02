@@ -24,8 +24,8 @@
 
 import { Platform, PermissionsAndroid } from 'react-native';
 
-// Ponto ÚNICO do código que decide o modo.
-export const MODO_SIMULADO = true;
+// Ponto ÚNICO do código que decide o modo (build real por padrão; defina EXPO_PUBLIC_BLE_SIMULADO=true para simular).
+export const MODO_SIMULADO = process.env.EXPO_PUBLIC_BLE_SIMULADO === 'true';
 
 // ---------------------------------------------------------------------
 // Falhas provocadas de propósito (Passo 4 da atividade). Só valem no modo

@@ -14,11 +14,31 @@ const ABAS = [
 ];
 
 export default function Consultas({ navigation }) {
-  const { consultas, sincronizarLembretesAgenda, usuario } = useApp();
+  const { consultas, sincronizarLembretesAgenda, usuario, carregarDadosApi } = useApp();
   const [aba, setAba] = useState('proxima');
-  const ehRecepcao = usuario?.perfil === 'recepcao';
+  const [atualizando, setAtualizando] = useState(false);
+  const perfil = usuario?.perfil || 'paciente';
+  const ehPaciente = perfil === 'paciente';
+  const ehRecepcao = perfil === 'recepcao';
+  const titulo = ehPaciente ? 'Minhas Consultas' : perfil === 'medico' ? 'Minha Agenda' : 'Atendimentos';
   const atual = ABAS.find((a) => a.chave === aba);
   const lista = consultas.filter((c) => c.status === aba).sort((a, b) => a.data - b.data);
+
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.('focus', () => {
+      carregarDadosApi?.().catch(() => {});
+    });
+    return unsubscribe;
+  }, [navigation, carregarDadosApi]);
+
+  const atualizar = async () => {
+    setAtualizando(true);
+    try {
+      await carregarDadosApi?.();
+    } finally {
+      setAtualizando(false);
+    }
+  };
 
   // Passo 7 (Extensão): sincroniza lembretes com a agenda real ao abrir a tela
   useEffect(() => {
@@ -26,12 +46,14 @@ export default function Consultas({ navigation }) {
   }, [sincronizarLembretesAgenda]);
 
   return (
-    <Screen navigation={navigation} tab="Inicio" testID="tela-consultas">
+    <Screen navigation={navigation} tab={ehPaciente ? 'Inicio' : 'Consultas'} refreshing={atualizando} onRefresh={atualizar} testID="tela-consultas">
       <View style={styles.header}>
-        <Text style={styles.titulo}>Minhas Consultas</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Agendar consulta" onPress={() => navigation.navigate('Agendar')} style={styles.logo}>
-          <Icon name="plus" size={24} color={colors.coral} />
-        </Pressable>
+        <Text style={styles.titulo}>{titulo}</Text>
+        {ehPaciente && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Agendar consulta" onPress={() => navigation.navigate('Agendar')} style={styles.logo}>
+            <Icon name="plus" size={24} color={colors.coral} />
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.abas}>
@@ -74,7 +96,12 @@ export default function Consultas({ navigation }) {
           <Text testID="lista-consultas-vazia" style={styles.vazio}>{atual.vazio}</Text>
         ) : (
           lista.map((c) => (
-            <ConsultaCard key={c.id} consulta={c} onPress={() => navigation.navigate('Confirmada', { id: c.id })} />
+            <ConsultaCard
+              key={c.id}
+              consulta={c}
+              perfil={perfil}
+              onPress={() => navigation.navigate('Confirmada', { id: c.id })}
+            />
           ))
         )}
       </View>

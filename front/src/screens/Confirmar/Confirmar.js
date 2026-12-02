@@ -1,10 +1,10 @@
 // src/screens/Confirmar/Confirmar.js
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon, { MiniMap } from '../../components/Icons';
 import { Screen, Botao, MedicoAvatar } from '../../components/Layout';
 import { useApp, MESES } from '../../context/AppContext';
-import { HORARIOS, UNIDADE } from '../../data/mock';
+import { UNIDADE } from '../../data/clinica';
 import { validarAgendamento } from '../../regras';
 import { colors, fonts } from '../../theme';
 
@@ -31,7 +31,7 @@ function montarSemanas(ano, mes) {
 }
 
 export default function Confirmar({ navigation, route }) {
-  const { medicoSelecionado, setMedicoSelecionado, agendar, remarcar, consultas } = useApp();
+  const { medicoSelecionado, setMedicoSelecionado, agendar, remarcar, consultas, buscarHorariosDisponiveis } = useApp();
   const consultaRemarcar = route.params?.remarcarId
     ? consultas.find((c) => c.id === route.params.remarcarId)
     : null;
@@ -40,6 +40,7 @@ export default function Confirmar({ navigation, route }) {
     medicoSelecionado ||
     (consultaRemarcar
       ? {
+          id: consultaRemarcar.idMedico,
           nome: consultaRemarcar.medico,
           especialidade: consultaRemarcar.especialidade,
           crm: 'Clinica',
@@ -49,9 +50,43 @@ export default function Confirmar({ navigation, route }) {
   const hoje = useMemo(() => inicioDoDia(new Date()), []);
   const [mesRef, setMesRef] = useState(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
   const [dataSel, setDataSel] = useState(hoje);
-  const [horaSel, setHoraSel] = useState(HORARIOS[1]);
+  const [horaSel, setHoraSel] = useState(null);
+  const [horariosDisponiveis, setHorariosDisponiveis] = useState([]);
+  const [carregandoHorarios, setCarregandoHorarios] = useState(false);
+  const [erroHorarios, setErroHorarios] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
+
+  const medicoId = medicoAtual?.id;
+  useEffect(() => {
+    if (!medicoId || !buscarHorariosDisponiveis) {
+      setHorariosDisponiveis([]);
+      return undefined;
+    }
+    let ativo = true;
+    setCarregandoHorarios(true);
+    setErroHorarios(null);
+    setHoraSel(null);
+
+    buscarHorariosDisponiveis(medicoId, dataSel)
+      .then((res) => {
+        if (!ativo) return;
+        const disponiveis = Array.isArray(res?.disponiveis) ? res.disponiveis : [];
+        setHorariosDisponiveis(disponiveis);
+      })
+      .catch((e) => {
+        if (!ativo) return;
+        setHorariosDisponiveis([]);
+        setErroHorarios(e.message || 'Não foi possível carregar os horários.');
+      })
+      .finally(() => {
+        if (ativo) setCarregandoHorarios(false);
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [medicoId, dataSel, buscarHorariosDisponiveis]);
 
   const semanas = useMemo(() => montarSemanas(mesRef.getFullYear(), mesRef.getMonth()), [mesRef]);
   const podeVoltarMes = mesRef > new Date(hoje.getFullYear(), hoje.getMonth(), 1);
@@ -71,7 +106,6 @@ export default function Confirmar({ navigation, route }) {
 
   const confirmar = async () => {
     // Regra pura (src/regras.js): barra formulário incompleto e horário que já passou.
-    // Antes o app aceitava "hoje às 12:00" mesmo depois do meio-dia.
     const erroValidacao = validarAgendamento({ medico: medicoAtual, data: dataSel, hora: horaSel });
     if (erroValidacao) {
       setErro(erroValidacao);
@@ -96,6 +130,8 @@ export default function Confirmar({ navigation, route }) {
         // O próximo agendamento começa do zero (antes o médico anterior ficava marcado).
         setMedicoSelecionado(null);
       }
+    } catch (e) {
+      setErro(e.message || 'Erro ao salvar consulta');
     } finally {
       setSalvando(false);
     }
@@ -194,26 +230,36 @@ export default function Confirmar({ navigation, route }) {
             </Text>
           )}
 
-          <View style={styles.horarios}>
-            {HORARIOS.map((h) => {
-              const ativo = h === horaSel;
-              return (
-                <Pressable
-                  key={h}
-                  testID={`horario-${h}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: ativo }}
-                  onPress={() => {
-                    setHoraSel(h);
-                    setErro(null);
-                  }}
-                  style={[styles.horario, ativo && styles.horarioAtivo]}
-                >
-                  <Text style={[styles.horarioTexto, ativo && styles.horarioTextoAtivo]}>{h}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {carregandoHorarios ? (
+            <Text testID="carregando-horarios" style={styles.horariosInfo}>Carregando horários...</Text>
+          ) : erroHorarios ? (
+            <Text testID="erro-horarios" style={styles.erro}>{erroHorarios}</Text>
+          ) : horariosDisponiveis.length === 0 ? (
+            <Text testID="aviso-sem-horarios" style={styles.horariosInfo}>
+              Nenhum horário disponível para esta data.
+            </Text>
+          ) : (
+            <View style={styles.horarios}>
+              {horariosDisponiveis.map((h) => {
+                const ativo = h === horaSel;
+                return (
+                  <Pressable
+                    key={h}
+                    testID={`horario-${h}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ativo }}
+                    onPress={() => {
+                      setHoraSel(h);
+                      setErro(null);
+                    }}
+                    style={[styles.horario, ativo && styles.horarioAtivo]}
+                  >
+                    <Text style={[styles.horarioTexto, ativo && styles.horarioTextoAtivo]}>{h}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </View>
       </View>
 
@@ -261,11 +307,12 @@ const styles = StyleSheet.create({
   diaBolha: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   diaBolhaAtiva: { backgroundColor: colors.coral },
   diaTexto: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
-  horarios: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  horario: { flex: 1, height: 40, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  horarios: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  horario: { minWidth: '22%', paddingHorizontal: 10, height: 40, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   horarioAtivo: { backgroundColor: colors.green },
   horarioTexto: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
   horarioTextoAtivo: { fontFamily: fonts.bold, color: colors.white },
+  horariosInfo: { fontFamily: fonts.body, fontSize: 14, color: colors.muted, marginTop: 12 },
   local: { backgroundColor: colors.white, borderRadius: 20, overflow: 'hidden', flexDirection: 'row' },
   mapa: { width: 120, backgroundColor: colors.mint, justifyContent: 'center' },
   localNome: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },

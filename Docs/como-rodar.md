@@ -6,9 +6,10 @@ Este guia detalha o passo a passo para configurar e executar o projeto **ClinicH
 
 ## 1. Pré-requisitos
 
-- **Node.js** (versão 18 ou superior instalada).
-- **Gerenciador de pacotes npm**.
-- App **Expo Go** instalado no celular (Android/iOS) ou um navegador moderno para testes web.
+- **Node.js** (versão 18 ou superior) e **npm**.
+- **Docker** (Docker Desktop ativo) para subir o banco **MySQL 8**.
+- **Java 21+** para executar a API Spring Boot localmente (ou usar o perfil `full` do Docker Compose).
+- **Development Build** (EAS Build) ou **Expo Go** (com `EXPO_PUBLIC_BLE_SIMULADO=true` no `front/.env`).
 
 ---
 
@@ -34,61 +35,67 @@ npm install
 
 ## 3. Executando o Projeto
 
-O projeto depende de **dois serviços rodando simultaneamente**:
+O projeto depende do banco MySQL no Docker, da API Spring Boot (`back/`, porta `8080`) e do app Expo (`front/`):
 
-### 3.1. Terminal 1: Servidor de Autenticação e Mock (API)
+### 3.1. Terminal 1: Banco MySQL (Docker) + Backend Spring Boot
 
-O aplicativo consome uma API local em Node.js para autenticação, listagem de médicos e registro de sinais vitais na porta **3001**.
-
-No primeiro terminal, acesse a pasta `front/` e inicie a API:
+Na pasta `back/`, suba o container do MySQL 8 e inicie a API:
 
 ```powershell
-cd front
-npm run auth-api
+cd back
+copy .env.example .env
+docker compose up -d db
+.\mvnw.cmd spring-boot:run
 ```
-*(No PowerShell com restrição de scripts: `npm.cmd run auth-api`)*
 
-O terminal indicará: `API de autenticação da clínica ouvindo em http://0.0.0.0:3001`.
+*(Alternativamente, para subir banco e API juntos no Docker: `docker compose --profile full up -d --build`.)*
 
-#### Credenciais de Teste:
+As migrations do Flyway criam todas as tabelas e contas iniciais na primeira execução.
+
+#### Credenciais de Teste (senha `123456`):
 | Perfil | E-mail | Senha |
 |---|---|---|
-| Recepção | `recepcao@clinica.com` | `clinica123` |
-| Médico | `joao@clinica.com` | `medico123` |
+| Recepção (Admin) | `admin@clinichub.com` | `123456` |
+| Médico (Dra. Camila Rocha) | `camila@clinichub.com` | `123456` |
+| Paciente | `paciente@clinichub.com` | `123456` |
 
 ---
 
 ### 3.2. Terminal 2: Servidor Expo / Metro Bundler (Front-end)
 
-Em um segundo terminal, acesse a pasta `front/` e inicie o Metro Bundler do Expo:
+Em um segundo terminal, configure `front/.env` a partir de `front/.env.example` e inicie o Metro Bundler:
 
 ```powershell
 cd front
-npx expo start
+copy .env.example .env
+npx.cmd expo start
 ```
-*(No PowerShell com restrição de scripts: `npx.cmd expo start`)*
 
 ---
 
-## 4. Visualizando o Aplicativo
+## 4. Visualizando e Gerando Build
 
-Com o Expo em execução no Terminal 2, escolha uma das formas abaixo para abrir o app:
+Com o Expo em execução no Terminal 2, escolha uma das formas abaixo:
 
 ### Opção A: No Navegador Web
-- Pressione a tecla **`w`** no terminal do Expo, ou abra diretamente no navegador:  
-  **`http://localhost:8081`**
+- Pressione **`w`** no terminal do Expo ou acesse **`http://localhost:8081`**.
 
-### Opção B: No Celular Físico (Expo Go)
+### Opção B: No Celular Físico
 1. Conecte o celular na mesma rede Wi-Fi do computador.
-2. Descubra o IP local da sua máquina (via `ipconfig` no terminal, ex.: `192.168.1.15`).
-3. Abra o arquivo `front/src/services/api.js` e aponte a URL para o seu IP:
-   ```javascript
-   const BASE_URL = 'http://192.168.1.15:3001';
+2. Descubra o IP local da sua máquina (`ipconfig`, ex.: `192.168.1.15`).
+3. Em `front/.env`, defina:
+   ```env
+   EXPO_PUBLIC_API_URL=http://192.168.1.15:8080
    ```
-4. No terminal do Expo, escaneie o QR Code com a câmera (iOS) ou com o app Expo Go (Android).
+4. Escaneie o QR Code com o app ou com o Development Build.
 
 ### Opção C: No Emulador Android
-- Com o emulador do Android Studio já aberto e em execução, pressione a tecla **`a`** no terminal do Expo.
+- Em `front/.env`, use `EXPO_PUBLIC_API_URL=http://10.0.2.2:8080` e pressione **`a`** no terminal do Expo.
+
+### Build com EAS (`front/eas.json`)
+- **Development:** `npx.cmd eas build --profile development --platform android`
+- **Preview (APK):** `npx.cmd eas build --profile preview --platform android`
+- **Production (AAB):** `npx.cmd eas build --profile production --platform android`
 
 ---
 
@@ -100,8 +107,8 @@ Com o Expo em execução no Terminal 2, escolha uma das formas abaixo para abrir
 
 ### 2. `ExecutionPolicy / PSSecurityException` no PowerShell
 - **Causa:** O Windows bloqueia scripts `.ps1` não assinados por padrão.
-- **Solução:** Adicione a extensão `.cmd` aos comandos (`npm.cmd install`, `npm.cmd run auth-api`, `npx.cmd expo start`).
+- **Solução:** Use `.cmd` (`npm.cmd install`, `npx.cmd expo start`, `.\mvnw.cmd spring-boot:run`).
 
-### 3. Falha de Login no Celular (`Network request failed`)
-- **Causa:** O app no celular está tentando conectar em `localhost:3001`, que no celular aponta para o próprio aparelho e não para o computador.
-- **Solução:** Atualize `BASE_URL` em `front/src/services/api.js` com o endereço IPv4 da sua máquina na rede local.
+### 3. Falha de Login no Celular (`Não foi possível conectar ao servidor`)
+- **Causa:** O app no celular está tentando conectar em `localhost:8080`, que aponta para o próprio aparelho.
+- **Solução:** Configure `EXPO_PUBLIC_API_URL=http://<IP_DA_MAQUINA>:8080` em `front/.env` (ou `10.0.2.2` no emulador Android) e garanta que a porta `8080` esteja liberada no firewall.

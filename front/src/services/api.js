@@ -23,7 +23,7 @@ function descobrirHostApi() {
 
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||
-  `http://${descobrirHostApi()}:3001`;
+  `http://${descobrirHostApi()}:8080`;
 
 // Teto de espera por resposta da API. Sem ele, uma API lenta deixava a tela
 // presa em "Entrando..."/"Carregando..." para sempre (bug encontrado na Aula 14).
@@ -49,28 +49,38 @@ export class ApiIndisponivel extends Error {
   }
 }
 
+let tokenAtivoEmMemoria = null;
+
+export function definirTokenAtivo(token) {
+  tokenAtivoEmMemoria = token || null;
+}
+
 /**
  * Wrapper (encapsulador) em volta da função fetch padrão.
  * Ele serve para interceptar a requisição antes de sair e injetar o Token no cabeçalho.
  */
 export async function apiFetch(endpoint, options = {}) {
-  // 1. Busca a sessão atual no Secure Store
-  const sessao = await recuperarSessao();
-  
-  // 2. Prepara os cabeçalhos (diz que estamos enviando JSON)
+  const { semAuth = false, ...fetchOptions } = options;
+
+  // 1. Prepara os cabeçalhos (diz que estamos enviando JSON)
   const headers = {
     'Content-Type': 'application/json',
-    ...options.headers,
+    ...fetchOptions.headers,
   };
 
-  // 3. Se o usuário estiver logado, anexa o cabeçalho de Autorização (Bearer Token)
-  if (sessao && sessao.token) {
-    headers['Authorization'] = `Bearer ${sessao.token}`;
+  // 2. Se a rota exige autenticação, anexa o Bearer Token (prioriza o token ativo em memória)
+  if (!semAuth) {
+    let token = tokenAtivoEmMemoria;
+    if (!token) {
+      const sessao = await recuperarSessao();
+      token = sessao?.token || null;
+    }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
   }
 
-  // 4. Executa a requisição real de fato para a URL completa (http://localhost:3001/endpoint),
-  //    com teto de TEMPO_LIMITE_MS. Falha de rede vira ApiIndisponivel com mensagem amigável
-  //    (antes a tela mostrava o texto técnico "Network request failed").
+  // 3. Executa a requisição real com teto de TEMPO_LIMITE_MS. Falha de rede vira ApiIndisponivel.
   const controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let temporizador;
   const tempoEsgotado = new Promise((_, rejeitar) => {
@@ -83,7 +93,7 @@ export async function apiFetch(endpoint, options = {}) {
   try {
     return await Promise.race([
       fetch(`${BASE_URL}${endpoint}`, {
-        ...options,
+        ...fetchOptions,
         headers,
         ...(controle ? { signal: controle.signal } : {}),
       }),
@@ -97,8 +107,15 @@ export async function apiFetch(endpoint, options = {}) {
   }
 }
 
-async function requisitarJson(method, endpoint, corpo) {
-  const options = { method };
+function extrairMensagemErro(dados, status) {
+  if (Array.isArray(dados) && dados.length > 0) {
+    return dados.map((d) => (d.campo ? `${d.campo}: ${d.mensagem}` : d.mensagem)).join(' · ');
+  }
+  return dados?.mensagem || dados?.erro || `Erro HTTP ${status}`;
+}
+
+async function requisitarJson(method, endpoint, corpo, opcoesExtras = {}) {
+  const options = { method, ...opcoesExtras };
   if (corpo !== undefined) {
     options.body = JSON.stringify(corpo);
   }
@@ -112,16 +129,16 @@ async function requisitarJson(method, endpoint, corpo) {
   }
 
   if (!response.ok) {
-    const erro = new Error(dados?.erro || `Erro HTTP ${response.status}`);
+    const erro = new Error(extrairMensagemErro(dados, response.status));
     erro.status = response.status;
     throw erro;
   }
   return dados;
 }
 
-export const get = (endpoint) => requisitarJson('GET', endpoint);
-export const post = (endpoint, corpo) => requisitarJson('POST', endpoint, corpo);
-export const put = (endpoint, corpo) => requisitarJson('PUT', endpoint, corpo);
-export const del = (endpoint) => requisitarJson('DELETE', endpoint);
+export const get = (endpoint, opcoes) => requisitarJson('GET', endpoint, undefined, opcoes);
+export const post = (endpoint, corpo, opcoes) => requisitarJson('POST', endpoint, corpo, opcoes);
+export const put = (endpoint, corpo, opcoes) => requisitarJson('PUT', endpoint, corpo, opcoes);
+export const del = (endpoint, corpo, opcoes) => requisitarJson('DELETE', endpoint, corpo, opcoes);
 
 export default BASE_URL;

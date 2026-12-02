@@ -11,9 +11,11 @@ Expo SDK 54/58, React Native 0.88, React 19, `@react-navigation/stack`, `react-n
 
 ## Arquitetura
 
-- [App.js](App.js): carrega as fontes, envolve tudo em `SafeAreaProvider` e `AppProvider`. Gerencia navegação condicional por token:
+- [App.js](App.js): carrega as fontes, envolve tudo em `SafeAreaProvider` e `AppProvider`. Gerencia navegação condicional por token e perfil (`paciente`, `medico`, `recepcao`):
   - Públicas: `LoginBiometrico`, `Login`.
-  - Privadas: `Inicio`, `Agendar`, `Confirmar`, `Confirmada`, `Consultas`, `Perfil`, `SinaisVitais`, `ComoChegar` (renderiza `MapaClinica`), `CadastroEdicaoMedico`, `Notificacoes`, `SincronizarAgenda`.
+  - Privadas comuns: `Inicio`, `Confirmada`, `Consultas`, `Perfil`, `SinaisVitais`, `ComoChegar`, `Notificacoes`.
+  - Exclusivas de `paciente`: `Agendar`, `Confirmar`.
+  - Exclusivas de `recepcao`: `Medicos`, `CadastroEdicaoMedico`, `SincronizarAgenda`.
 - `src/screens/<Tela>/<Tela>.js`:
   - `Login/LoginBiometrico.js` → checa sensor, biometria cadastrada e `obterToken()`; se não houver token salvo redireciona para `Login`, caso contrário oferece desbloqueio biométrico mantendo sempre visível o link "Entrar com e-mail e senha".
   - `Login/Login.js` → autentica via API e salva token no SecureStore.
@@ -35,18 +37,18 @@ Expo SDK 54/58, React Native 0.88, React 19, `@react-navigation/stack`, `react-n
 - `src/context/AppContext.js`: estado global (`consultas`, `medicos`, `medicoSelecionado`, `usuario`, `token`, `agendar`, `remarcar`, `cancelar`, `salvarMedico`, `atualizarFotoUsuario`, `destrancarSessao`, `bloquearSessao`, `registrarSinaisVitais`, `login`, `logout`) e helpers de data.
 - `src/regras.js`: regras de negócio em funções puras (validação de login e de médico, telefone E.164, segmentos de SMS, frequência cardíaca, `juntarDataHora`, `validarAgendamento`, `filtrarMedicos`). Teste em `src/regras.test.js`.
 - `src/services/`:
-  - `api.js`: `BASE_URL` (`EXPO_PUBLIC_API_URL` ou descoberta automática na porta 3001 com fallback `localhost`), `apiFetch` (com Bearer token, teto de 10 s e erro `ApiIndisponivel` para rede fora/lenta) e helpers `get`, `post`, `put` e `del` via `requisitarJson`.
+  - `api.js`: `BASE_URL` (`EXPO_PUBLIC_API_URL` ou descoberta automática na porta 8080 com fallback `localhost`), `apiFetch` (com Bearer token, teto de 10 s e erro `ApiIndisponivel` para rede fora/lenta) e helpers `get`, `post`, `put` e `del` via `requisitarJson`.
   - `camera.js`: `tirarFoto()` e `CameraPermissaoNegada`; única porta para `expo-image-picker` (usada por `MedicoForm` e `FotoPerfilCampo`).
   - `processamento.js`: detecção de conflitos da agenda (`conflita`, `detectarConflitosIngenuo`, `detectarConflitosOrdenado`, `cederAVez`, `criarSinalDeCancelamento`, `processarEmFatias`, `detectarConflitos`).
-- `src/hooks/`:
-  - `useTarefaPesada.js`: executa tarefas cooperativas com estados `rodando`, `progresso`, `etapa`, `resultado`, `erro`, `cancelada`, proteção contra desmontagem e cancelamento automático no cleanup.
   - `sessao.js`: persistência da sessão no `expo-secure-store` (`salvarSessao`, `recuperarSessao`, `obterToken`, `limparSessao`).
   - `localizacao.js`: permissão, leitura de GPS (`Accuracy.Balanced`), erro `PermissaoNegada` com `canAskAgain`, cálculo de distância de Haversine (`distanciaKm`), `formatarDistancia`, estimativa de tempo e constantes `COORDENADAS_CLINICA` / `REGIAO_INICIAL`.
-  - `bluetooth.js`: interface isolada para BLE (`procurar`, `pararBusca`, `conectar`, `monitorarFrequencia`, `desconectar`). Controlado por `MODO_SIMULADO` e `FALHAS_SIMULADAS`.
+  - `bluetooth.js`: interface isolada para BLE (`procurar`, `pararBusca`, `conectar`, `monitorarFrequencia`, `desconectar`). Controlado por `EXPO_PUBLIC_BLE_SIMULADO` (`false` por padrão para build).
   - `lembretes.js`: gerenciador de lembretes locais (Aula 8) com `configurarHandler`, `prepararCanal`, `garantirPermissao`, `agendarLembrete`, `cancelarLembrete`, mapa no AsyncStorage (`@clinichub:lembretes`) e navegação por toque (app aberto e fechado).
   - `push.js`: serviço de push notifications remotas (Aula 9) com `obterTokenPush`, `registrarDispositivo` (`POST /dispositivos`), `manterRegistroAtualizado`, erro customizado `PushIndisponivel` e tratamento gracioso para emulador/web.
-- `servidor/auth-api.js`: servidor HTTP mock na porta 3001 com autenticação (`POST /login`), perfil, médicos, consultas (`/consultas`), agenda volumosa restrita à recepção (`GET /agenda/consultas`), prontuário em memória (`POST /sinais-vitais`) e dispositivos push (`/dispositivos`).
-- `src/data/mock.js`: especialidades, médicos, horários, unidade (com endereço, telefone e horário), paciente e consultas iniciais.
+- `src/hooks/`:
+  - `useTarefaPesada.js`: executa tarefas cooperativas com estados `rodando`, `progresso`, `etapa`, `resultado`, `erro`, `cancelada`, proteção contra desmontagem e cancelamento automático no cleanup.
+- `src/data/clinica.js`: constantes da unidade (`UNIDADE`), especialidades (`ESPECIALIDADES_LISTA`, `ESPECIALIDADES`, `rotuloEspecialidade`, `codigoEspecialidade`) e motivos de cancelamento (`MOTIVOS_CANCELAMENTO`).
+- `eas.json` e `.env.example`: perfis do EAS Build e variáveis de ambiente (`EXPO_PUBLIC_API_URL`, `GOOGLE_MAPS_API_KEY`, `EXPO_PUBLIC_BLE_SIMULADO`).
 - `src/theme.js`: `colors`, `fonts` e sombra da barra.
 
 ## Modelo de dados (em memória)
@@ -60,11 +62,11 @@ Origem: protótipo "ClinicHub — Telas do Paciente" (Figma em `../Docs/Link Fig
 
 ## Pendências conhecidas
 
-- Coordenadas da clínica exibidas em mapa nativo interativo (Aula 12, ADR 001). Chave de API própria do Google Maps pendente para o build de produção da Aula 15.
-- Foto de perfil guarda a URI local no dispositivo (upload para servidor via POST é extensão futura).
+- Coordenadas da clínica exibidas em mapa nativo interativo (Aula 12, ADR 001). Chave de API própria do Google Maps configurada via `GOOGLE_MAPS_API_KEY` em `.env`.
+- Foto de perfil guarda a URI local no dispositivo e envia para `PUT /perfil/foto`.
 - "Dados pessoais" em Perfil mostra aviso.
 - Notificações locais implementadas na Aula 8 com tela de auditoria e testes (`src/screens/Notificacoes/NotificacoesScreen.js`).
-- Bluetooth roda em modo simulado no Expo Go; modo real exige development build nativo (guia em `../Docs/004-bluetooth-modo-real.md`).
+- Bluetooth usa hardware real por padrão (`EXPO_PUBLIC_BLE_SIMULADO=false`), exigindo development build; defina `EXPO_PUBLIC_BLE_SIMULADO=true` no `.env` para simular no Expo Go (guia em `../Docs/004-bluetooth-modo-real.md`).
 
 ## Ao adicionar telas
 

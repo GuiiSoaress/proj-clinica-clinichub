@@ -1,7 +1,7 @@
 // src/screens/Medico/CadastroEdicaoMedicoScreen.js
 // Tela de cadastro e edição de médico (Aula 6 — Passo 2: foto de perfil via câmera).
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icons';
@@ -11,11 +11,28 @@ import { colors, fonts } from '../../theme';
 
 export default function CadastroEdicaoMedicoScreen({ route, navigation }) {
   const insets = useSafeAreaInsets();
-  const { salvarMedico } = useApp();
-  const medico = route?.params?.medico || null;
+  const { salvarMedico, buscarMedicoPorId } = useApp();
+  const medicoParam = route?.params?.medico || null;
+  const [medicoDetalhado, setMedicoDetalhado] = useState(medicoParam);
+
+  useEffect(() => {
+    setMedicoDetalhado(medicoParam);
+    if (!medicoParam?.id || medicoParam?.endereco || !buscarMedicoPorId) return undefined;
+    let ativo = true;
+    buscarMedicoPorId(medicoParam.id)
+      .then((detalhe) => {
+        if (ativo && detalhe) {
+          setMedicoDetalhado((atual) => ({ ...atual, ...detalhe }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [medicoParam, buscarMedicoPorId]);
 
   const handleSave = async (dadosMedico) => {
-    return salvarMedico(medico ? { ...medico, ...dadosMedico } : dadosMedico);
+    return salvarMedico(medicoDetalhado ? { ...medicoDetalhado, ...dadosMedico } : dadosMedico);
   };
 
   return (
@@ -29,11 +46,11 @@ export default function CadastroEdicaoMedicoScreen({ route, navigation }) {
         >
           <Icon name="back" size={22} color={colors.ink} />
         </Pressable>
-        <Text style={styles.titulo}>{medico ? 'Editar médico' : 'Novo médico'}</Text>
+        <Text style={styles.titulo}>{medicoDetalhado ? 'Editar médico' : 'Novo médico'}</Text>
       </View>
 
       <MedicoForm
-        medico={medico}
+        medico={medicoDetalhado}
         onSave={handleSave}
         onCancel={() => navigation.goBack()}
         navigation={navigation}
