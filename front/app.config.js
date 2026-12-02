@@ -3,10 +3,21 @@
 // Centraliza identificadores de build, justificativas de permissão e leitura segura
 // de variáveis de ambiente (GOOGLE_MAPS_API_KEY) fora do Git.
 
+const { withAndroidManifest } = require('@expo/config-plugins');
+
+// shortcut: libera HTTP em texto claro para API em IP local na rede; remover ao migrar para HTTPS
+const withCleartextTraffic = (config) =>
+  withAndroidManifest(config, (cfg) => {
+    const app = cfg.modResults.manifest.application?.[0];
+    if (app) app.$['android:usesCleartextTraffic'] = 'true';
+    return cfg;
+  });
+
 module.exports = () => ({
   expo: {
     name: 'ClinicHub',
     slug: 'app_clinica',
+    owner: 'guiisoaress',
     version: '1.0.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
@@ -51,10 +62,11 @@ module.exports = () => ({
     },
     extra: {
       eas: {
-        projectId: 'e6f47700-1c02-4bb7-b8ea-9be1a7fa2744',
+        projectId: '4b47c274-5893-43aa-954e-d2f88ee02689',
       },
     },
     plugins: [
+      withCleartextTraffic,
       'expo-font',
       'expo-secure-store',
       'react-native-ble-plx',
