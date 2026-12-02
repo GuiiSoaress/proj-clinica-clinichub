@@ -334,4 +334,24 @@ class ConsultaServiceTest {
                 () -> consultaService.cancelar(new DadosCancelamentoConsulta(1L, MotivoCancelamento.PACIENTE_DESISTIU), outroPaciente));
     }
 
+    @Test
+    void medicoResponsavelConcluiConsultaESoAssimStatusViraConcluida() {
+        var medicoDono = new Usuario(2L, "m1@c.com", "h", "M1", PerfilUsuario.MEDICO, null, 1L, null);
+        var pacienteUser = new Usuario(10L, "p1@c.com", "h", "P1", PerfilUsuario.PACIENTE, 1L, null, null);
+        // Mesmo com data no passado, sem concluir continua como "proxima"
+        var consulta = new Consulta(5L, medico(1L, Especialidade.CARDIOLOGIA), paciente(1L),
+                LocalDateTime.now().minusDays(2), null);
+
+        when(consultaRepository.existsById(5L)).thenReturn(true);
+        when(consultaRepository.getReferenceById(5L)).thenReturn(consulta);
+
+        assertEquals("proxima", consultaService.detalharPorId(5L, medicoDono).status());
+        assertThrows(AccessDeniedException.class, () -> consultaService.concluir(5L, pacienteUser));
+
+        var concluida = consultaService.concluir(5L, medicoDono);
+        assertEquals("concluida", concluida.status());
+        assertThrows(ValidacaoException.class,
+                () -> consultaService.cancelar(new DadosCancelamentoConsulta(5L, MotivoCancelamento.OUTROS), medicoDono));
+    }
+
 }

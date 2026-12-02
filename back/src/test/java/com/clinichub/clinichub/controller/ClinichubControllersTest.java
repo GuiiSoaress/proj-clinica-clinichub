@@ -137,6 +137,7 @@ class ClinichubControllersTest {
                     "telefone": "11999999999",
                     "crm": "123456",
                     "especialidade": "CARDIOLOGIA",
+                    "senhaProvisoria": "temp123",
                     "endereco": {
                         "logradouro": "Rua A",
                         "bairro": "Centro",
@@ -417,6 +418,55 @@ class ClinichubControllersTest {
                         .content(json))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensagem").value("Login ou senha inválidos"));
+    }
+
+    @Test
+    void naoDeveExcluirMedicoComConsultasAgendadasEmAberto() throws Exception {
+        var medico = new Medico(1L, "Dra. Ana", "ana@clinichub.com", "11999999999", "123456",
+                Especialidade.CARDIOLOGIA, enderecoExemplo(), true);
+        when(medicoRepository.getReferenceById(1L)).thenReturn(medico);
+        when(consultaRepository.existsByMedicoIdAndMotivoCancelamentoIsNullAndConcluidaFalse(1L)).thenReturn(true);
+
+        mockMvc.perform(delete("/medicos/1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").exists());
+    }
+
+    @Test
+    void deveAtualizarEspecialidadeDoMedicoPorId() throws Exception {
+        var medico = new Medico(1L, "Dra. Ana", "ana@clinichub.com", "11999999999", "123456",
+                Especialidade.CARDIOLOGIA, enderecoExemplo(), true);
+        when(medicoRepository.getReferenceById(1L)).thenReturn(medico);
+
+        var json = """
+                {
+                    "nome": "Dra. Ana",
+                    "telefone": "(11) 98888-7777",
+                    "especialidade": "ORTOPEDIA"
+                }
+                """;
+
+        mockMvc.perform(put("/medicos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.especialidade").value("ORTOPEDIA"));
+    }
+
+    @Test
+    void deveConcluirConsultaPeloEndpointDeConclusao() throws Exception {
+        var data = LocalDateTime.of(2027, 6, 20, 10, 0);
+        var medico = new Medico(1L, "Dra. Ana", "ana@clinichub.com", "11999999999", "123456",
+                Especialidade.CARDIOLOGIA, enderecoExemplo(), true);
+        var paciente = new Paciente(1L, "Maria", "m@m.com", "11999998888", "123.456.789-01",
+                enderecoExemplo(), true);
+        var consulta = new Consulta(10L, medico, paciente, data, null);
+        consulta.concluir();
+        when(consultaService.concluir(eq(10L), any())).thenReturn(new DadosDetalhamentoConsulta(consulta));
+
+        mockMvc.perform(put("/consultas/10/concluir"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("concluida"));
     }
 
 }

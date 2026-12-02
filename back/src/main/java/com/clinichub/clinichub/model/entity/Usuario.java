@@ -50,12 +50,53 @@ public class Usuario implements UserDetails {
     @Column(name = "foto_uri")
     private String fotoUri;
 
+    @Column(name = "precisa_trocar_senha")
+    private Boolean precisaTrocarSenha = false;
+
+    private Boolean ativo = true;
+
     public Usuario(Long id, String login, String senha) {
-        this(id, login, senha, "Recepção", PerfilUsuario.RECEPCAO, null, null, null);
+        this(id, login, senha, "Recepção", PerfilUsuario.RECEPCAO, null, null, null, false, true);
+    }
+
+    public Usuario(
+            Long id,
+            String login,
+            String senha,
+            String nome,
+            PerfilUsuario perfil,
+            Long pacienteId,
+            Long medicoId,
+            String fotoUri) {
+        this(id, login, senha, nome, perfil, pacienteId, medicoId, fotoUri, false, true);
     }
 
     public void atualizarFoto(String fotoUri) {
         this.fotoUri = fotoUri;
+    }
+
+    public void atualizarNome(String nome) {
+        if (nome != null && !nome.isBlank()) {
+            this.nome = nome;
+        }
+    }
+
+    public boolean isPrecisaTrocarSenha() {
+        return Boolean.TRUE.equals(precisaTrocarSenha);
+    }
+
+    public void alterarSenha(String novaSenhaCodificada) {
+        this.senha = novaSenhaCodificada;
+        this.precisaTrocarSenha = false;
+    }
+
+    public void desativar() {
+        this.ativo = false;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return !Boolean.FALSE.equals(ativo);
     }
 
     @Override

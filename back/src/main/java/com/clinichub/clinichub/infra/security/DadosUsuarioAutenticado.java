@@ -9,7 +9,8 @@ public record DadosUsuarioAutenticado(
     String perfil,
     Long pacienteId,
     Long medicoId,
-    String fotoUri
+    String fotoUri,
+    boolean precisaTrocarSenha
 ) {
     public DadosUsuarioAutenticado(Usuario usuario) {
         this(
@@ -19,7 +20,8 @@ public record DadosUsuarioAutenticado(
             usuario.getPerfil() != null ? usuario.getPerfil().name().toLowerCase() : "recepcao",
             usuario.getPacienteId(),
             usuario.getMedicoId(),
-            usuario.getFotoUri()
+            usuario.getFotoUri(),
+            usuario.isPrecisaTrocarSenha()
         );
     }
 }

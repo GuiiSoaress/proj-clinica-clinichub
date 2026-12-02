@@ -2,6 +2,7 @@ package com.clinichub.clinichub.infra.exception;
 
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -51,6 +52,12 @@ public class TratadorDeErros {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<DadosErro> tratarErroArgumentoInvalido(IllegalArgumentException ex) {
         return ResponseEntity.badRequest().body(new DadosErro(ex.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<DadosErro> tratarErroIntegridade(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new DadosErro("Já existe um cadastro com os dados informados (e-mail, CPF ou CRM)."));
     }
 
     private record DadosErroValidacao(String campo, String mensagem) {

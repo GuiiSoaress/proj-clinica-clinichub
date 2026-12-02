@@ -117,6 +117,45 @@ public class ConsultaService {
                 .map(this::detalhar);
     }
 
+    public DadosDetalhamentoConsulta detalharPorId(Long idConsulta, Usuario usuario) {
+        if (!consultaRepository.existsById(idConsulta)) {
+            throw new ValidacaoException("Id da consulta informado não existe!");
+        }
+        var consulta = consultaRepository.getReferenceById(idConsulta);
+        if (temUsuario(usuario)) {
+            if (usuario.getPerfil() == PerfilUsuario.PACIENTE
+                    && !consulta.getPaciente().getId().equals(usuario.getPacienteId())) {
+                throw new AccessDeniedException("Você só pode visualizar suas próprias consultas.");
+            }
+            if (usuario.getPerfil() == PerfilUsuario.MEDICO
+                    && !consulta.getMedico().getId().equals(usuario.getMedicoId())) {
+                throw new AccessDeniedException("Você só pode visualizar consultas da sua própria agenda.");
+            }
+        }
+        return detalhar(consulta);
+    }
+
+    public DadosDetalhamentoConsulta concluir(Long idConsulta, Usuario usuario) {
+        if (!consultaRepository.existsById(idConsulta)) {
+            throw new ValidacaoException("Id da consulta informado não existe!");
+        }
+        var consulta = consultaRepository.getReferenceById(idConsulta);
+        if (temUsuario(usuario)) {
+            if (usuario.getPerfil() != PerfilUsuario.MEDICO
+                    || !consulta.getMedico().getId().equals(usuario.getMedicoId())) {
+                throw new AccessDeniedException("Somente o médico responsável pode concluir esta consulta.");
+            }
+        }
+        if (consulta.getMotivoCancelamento() != null) {
+            throw new ValidacaoException("Não é possível concluir uma consulta cancelada!");
+        }
+        if (consulta.isConcluida()) {
+            throw new ValidacaoException("Consulta já foi marcada como concluída!");
+        }
+        consulta.concluir();
+        return detalhar(consulta);
+    }
+
     public DadosDetalhamentoConsulta remarcar(Long idConsulta, LocalDateTime novaData, Usuario usuario) {
         if (!consultaRepository.existsById(idConsulta)) {
             throw new ValidacaoException("Id da consulta informado não existe!");
@@ -124,6 +163,9 @@ public class ConsultaService {
         var consulta = consultaRepository.getReferenceById(idConsulta);
         if (consulta.getMotivoCancelamento() != null) {
             throw new ValidacaoException("Não é possível remarcar uma consulta cancelada!");
+        }
+        if (consulta.isConcluida()) {
+            throw new ValidacaoException("Não é possível remarcar uma consulta concluída!");
         }
         if (temUsuario(usuario) && usuario.getPerfil() == PerfilUsuario.PACIENTE
                 && !consulta.getPaciente().getId().equals(usuario.getPacienteId())) {
@@ -174,6 +216,9 @@ public class ConsultaService {
         if (consulta.getMotivoCancelamento() != null) {
             throw new ValidacaoException("Consulta já foi cancelada!");
         }
+        if (consulta.isConcluida()) {
+            throw new ValidacaoException("Não é possível cancelar uma consulta concluída!");
+        }
 
         if (temUsuario(usuario)) {
             if (usuario.getPerfil() == PerfilUsuario.PACIENTE
@@ -207,7 +252,7 @@ public class ConsultaService {
     }
 
     public List<DadosItemAgendaClinica> listarAgendaRecepcao() {
-        return consultaRepository.findAllByMotivoCancelamentoIsNull()
+        return consultaRepository.findAllByMotivoCancelamentoIsNullAndConcluidaFalse()
                 .stream()
                 .map(DadosItemAgendaClinica::new)
                 .toList();

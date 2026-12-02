@@ -16,6 +16,10 @@ public interface MedicoRepository extends JpaRepository<Medico, Long> {
 
     Page<Medico> findAllByAtivoTrue(Pageable paginacao);
 
+    boolean existsByEmail(String email);
+
+    boolean existsByCrm(String crm);
+
     @Query("""
             select m.ativo from Medico m
             where m.id = :id

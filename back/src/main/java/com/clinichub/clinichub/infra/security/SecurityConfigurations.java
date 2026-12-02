@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -17,11 +16,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
 @EnableWebSecurity
@@ -43,7 +44,9 @@ public class SecurityConfigurations {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(req -> {
-                    req.requestMatchers(HttpMethod.POST, "/login").permitAll();
+                    req.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                    req.requestMatchers("/error").permitAll();
+                    req.requestMatchers(HttpMethod.POST, "/login", "/cadastro").permitAll();
                     req.requestMatchers(HttpMethod.POST, "/medicos/**").hasRole("RECEPCAO");
                     req.requestMatchers(HttpMethod.PUT, "/medicos/**").hasRole("RECEPCAO");
                     req.requestMatchers(HttpMethod.DELETE, "/medicos/**").hasRole("RECEPCAO");
@@ -51,11 +54,22 @@ public class SecurityConfigurations {
                     req.requestMatchers(HttpMethod.PUT, "/pacientes/**").hasRole("RECEPCAO");
                     req.requestMatchers(HttpMethod.DELETE, "/pacientes/**").hasRole("RECEPCAO");
                     req.requestMatchers(HttpMethod.POST, "/consultas").hasRole("PACIENTE");
+                    req.requestMatchers(HttpMethod.PUT, "/consultas/*/concluir").hasRole("MEDICO");
                     req.requestMatchers(HttpMethod.PUT, "/consultas/**").hasRole("PACIENTE");
                     req.requestMatchers(HttpMethod.GET, "/agenda/consultas").hasRole("RECEPCAO");
                     req.anyRequest().authenticated();
                 })
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"mensagem\":\"Sessão expirada ou não autenticada. Faça login novamente.\"}");
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"mensagem\":\"Acesso negado para o seu perfil.\"}");
+                        }))
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

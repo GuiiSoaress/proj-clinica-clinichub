@@ -46,10 +46,20 @@ public class Consulta {
     @Enumerated(EnumType.STRING)
     private MotivoCancelamento motivoCancelamento;
 
+    private Boolean concluida = false;
+
+    @Column(name = "concluida_em")
+    private LocalDateTime concluidaEm;
+
+    public Consulta(Long id, Medico medico, Paciente paciente, LocalDateTime data, MotivoCancelamento motivoCancelamento) {
+        this(id, medico, paciente, data, motivoCancelamento, false, null);
+    }
+
     public Consulta(Medico medico, Paciente paciente, LocalDateTime data) {
         this.medico = medico;
         this.paciente = paciente;
         this.data = data;
+        this.concluida = false;
     }
 
     public void remarcar(LocalDateTime novaData) {
@@ -58,5 +68,14 @@ public class Consulta {
 
     public void cancelar(MotivoCancelamento motivo) {
         this.motivoCancelamento = motivo;
+    }
+
+    public boolean isConcluida() {
+        return Boolean.TRUE.equals(concluida);
+    }
+
+    public void concluir() {
+        this.concluida = true;
+        this.concluidaEm = LocalDateTime.now();
     }
 }

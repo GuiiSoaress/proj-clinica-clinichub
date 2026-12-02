@@ -50,4 +50,8 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
     );
 
     List<Consulta> findAllByMotivoCancelamentoIsNull();
+
+    List<Consulta> findAllByMotivoCancelamentoIsNullAndConcluidaFalse();
+
+    boolean existsByMedicoIdAndMotivoCancelamentoIsNullAndConcluidaFalse(Long medicoId);
 }

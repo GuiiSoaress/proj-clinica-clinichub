@@ -12,6 +12,10 @@ public interface PacienteRepository extends JpaRepository<Paciente, Long> {
 
     Page<Paciente> findAllByAtivoTrue(Pageable paginacao);
 
+    boolean existsByEmail(String email);
+
+    boolean existsByCpf(String cpf);
+
     @Query("""
             select p.ativo from Paciente p
             where p.id = :id

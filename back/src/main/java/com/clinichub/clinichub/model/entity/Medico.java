@@ -83,6 +83,9 @@ public class Medico {
         if (dados.endereco() != null) {
             this.endereco.atualizarInformacoes(dados.endereco());
         }
+        if (dados.especialidade() != null) {
+            this.especialidade = dados.especialidade();
+        }
         if (dados.fotoUri() != null) {
             this.fotoUri = dados.fotoUri().isBlank() ? null : dados.fotoUri();
         }

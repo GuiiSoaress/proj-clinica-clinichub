@@ -55,6 +55,21 @@ public class ConsultaController {
         return ResponseEntity.ok(page);
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<DadosDetalhamentoConsulta> detalhar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(consultaService.detalharPorId(id, usuario));
+    }
+
+    @PutMapping("/{id}/concluir")
+    @Transactional
+    public ResponseEntity<DadosDetalhamentoConsulta> concluir(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(consultaService.concluir(id, usuario));
+    }
+
     @PutMapping("/{id}")
     @Transactional
     public ResponseEntity<DadosDetalhamentoConsulta> remarcar(

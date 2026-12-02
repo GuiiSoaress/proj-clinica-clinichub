@@ -45,7 +45,7 @@ public record DadosDetalhamentoConsulta(
         if (consulta.getMotivoCancelamento() != null) {
             return "cancelada";
         }
-        if (consulta.getData() != null && consulta.getData().isBefore(LocalDateTime.now())) {
+        if (consulta.isConcluida()) {
             return "concluida";
         }
         return "proxima";

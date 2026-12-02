@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import com.clinichub.clinichub.enums.PerfilUsuario;
 import com.clinichub.clinichub.infra.exception.ValidacaoException;
 import com.clinichub.clinichub.model.dto.DadosAtualizacaoMedico;
 import com.clinichub.clinichub.model.dto.DadosCadastroMedico;
@@ -32,8 +34,10 @@ import com.clinichub.clinichub.model.dto.DadosDetalhamentoMedico;
 import com.clinichub.clinichub.model.dto.DadosHorariosMedico;
 import com.clinichub.clinichub.model.dto.DadosListagemMedico;
 import com.clinichub.clinichub.model.entity.Medico;
+import com.clinichub.clinichub.model.entity.Usuario;
 import com.clinichub.clinichub.repository.ConsultaRepository;
 import com.clinichub.clinichub.repository.MedicoRepository;
+import com.clinichub.clinichub.repository.UsuarioRepository;
 
 import jakarta.validation.Valid;
 
@@ -45,15 +49,27 @@ public class MedicoController {
 
     private final MedicoRepository medicoRepository;
     private final ConsultaRepository consultaRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
 
     MedicoController(MedicoRepository medicoRepository) {
-        this(medicoRepository, null);
+        this(medicoRepository, null, null, null);
+    }
+
+    MedicoController(MedicoRepository medicoRepository, ConsultaRepository consultaRepository) {
+        this(medicoRepository, consultaRepository, null, null);
     }
 
     @Autowired
-    public MedicoController(MedicoRepository medicoRepository, ConsultaRepository consultaRepository) {
+    public MedicoController(
+            MedicoRepository medicoRepository,
+            ConsultaRepository consultaRepository,
+            UsuarioRepository usuarioRepository,
+            PasswordEncoder passwordEncoder) {
         this.medicoRepository = medicoRepository;
         this.consultaRepository = consultaRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @PostMapping
@@ -61,8 +77,35 @@ public class MedicoController {
     public ResponseEntity<DadosDetalhamentoMedico> cadastrar(
             @RequestBody @Valid DadosCadastroMedico dados,
             UriComponentsBuilder uriBuilder) {
+        if (medicoRepository.existsByEmail(dados.email())) {
+            throw new ValidacaoException("Já existe um médico cadastrado com este e-mail.");
+        }
+        if (medicoRepository.existsByCrm(dados.crm())) {
+            throw new ValidacaoException("Já existe um médico cadastrado com este CRM.");
+        }
+        if (usuarioRepository != null && usuarioRepository.existsByLogin(dados.email())) {
+            throw new ValidacaoException("Já existe uma conta de acesso com este e-mail.");
+        }
+
         var medico = new Medico(dados);
         medicoRepository.save(medico);
+
+        if (usuarioRepository != null && passwordEncoder != null) {
+            var usuarioMedico = new Usuario(
+                    null,
+                    medico.getEmail(),
+                    passwordEncoder.encode(dados.senhaProvisoria()),
+                    medico.getNome(),
+                    PerfilUsuario.MEDICO,
+                    null,
+                    medico.getId(),
+                    medico.getFotoUri(),
+                    true,
+                    true
+            );
+            usuarioRepository.save(usuarioMedico);
+        }
+
         var uri = uriBuilder.path("/medicos/{id}").buildAndExpand(medico.getId()).toUri();
         return ResponseEntity.created(uri).body(new DadosDetalhamentoMedico(medico));
     }
@@ -80,6 +123,9 @@ public class MedicoController {
     public ResponseEntity<DadosDetalhamentoMedico> atualizar(@RequestBody @Valid DadosAtualizacaoMedico dados) {
         var medico = medicoRepository.getReferenceById(dados.id());
         medico.atualizarInformacoes(dados);
+        if (usuarioRepository != null && dados.nome() != null && !dados.nome().isBlank()) {
+            usuarioRepository.findByMedicoId(medico.getId()).ifPresent(u -> u.atualizarNome(medico.getNome()));
+        }
         return ResponseEntity.ok(new DadosDetalhamentoMedico(medico));
     }
 
@@ -88,8 +134,24 @@ public class MedicoController {
     public ResponseEntity<DadosDetalhamentoMedico> atualizarPorId(
             @PathVariable Long id,
             @RequestBody DadosAtualizacaoMedico dados) {
+        if (dados.telefone() != null) {
+            String digitos = dados.telefone().replaceAll("\\D", "");
+            if (digitos.length() < 10 || digitos.length() > 11) {
+                throw new ValidacaoException("Telefone inválido. Informe DDD + 8 ou 9 dígitos.");
+            }
+        }
         var medico = medicoRepository.getReferenceById(id);
-        medico.atualizarInformacoes(new DadosAtualizacaoMedico(id, dados.nome(), dados.telefone(), dados.endereco(), dados.fotoUri()));
+        medico.atualizarInformacoes(new DadosAtualizacaoMedico(
+                id,
+                dados.nome(),
+                dados.telefone(),
+                dados.endereco(),
+                dados.fotoUri(),
+                dados.especialidade()
+        ));
+        if (usuarioRepository != null && dados.nome() != null && !dados.nome().isBlank()) {
+            usuarioRepository.findByMedicoId(id).ifPresent(u -> u.atualizarNome(medico.getNome()));
+        }
         return ResponseEntity.ok(new DadosDetalhamentoMedico(medico));
     }
 
@@ -97,7 +159,16 @@ public class MedicoController {
     @Transactional
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
         var medico = medicoRepository.getReferenceById(id);
+        if (consultaRepository != null
+                && consultaRepository.existsByMedicoIdAndMotivoCancelamentoIsNullAndConcluidaFalse(id)) {
+            throw new ValidacaoException(
+                    "Não é possível excluir um médico com consultas agendadas em aberto. Cancele ou conclua os atendimentos primeiro."
+            );
+        }
         medico.excluir();
+        if (usuarioRepository != null) {
+            usuarioRepository.findByMedicoId(id).ifPresent(Usuario::desativar);
+        }
         return ResponseEntity.noContent().build();
     }
 
