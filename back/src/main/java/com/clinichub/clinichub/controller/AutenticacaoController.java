@@ -143,7 +143,12 @@ public class AutenticacaoController {
             @AuthenticationPrincipal Usuario usuario,
             @RequestBody Map<String, String> corpo) {
         var salvo = usuarioRepository.getReferenceById(usuario.getId());
-        salvo.atualizarFoto(corpo.get("fotoUri"));
+        String fotoUri = corpo.get("fotoUri");
+        salvo.atualizarFoto(fotoUri);
+        if (salvo.getMedicoId() != null && medicoRepository != null) {
+            medicoRepository.findById(salvo.getMedicoId())
+                    .ifPresent(medico -> medico.atualizarFoto(fotoUri));
+        }
         return ResponseEntity.ok(new DadosUsuarioAutenticado(salvo));
     }
 

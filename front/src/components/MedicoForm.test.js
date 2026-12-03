@@ -157,4 +157,10 @@ describe('Cadastro de médico — câmera com defeito', () => {
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 7, especialidade: 'ORTOPEDIA' }));
   });
+
+  it('campo número da casa aceita apenas dígitos numéricos', async () => {
+    await render(<MedicoForm onSave={onSave} navigation={navigation} />);
+    await fireEvent.changeText(screen.getByTestId('campo-numero'), '12ab34');
+    expect(screen.getByTestId('campo-numero').props.value).toBe('1234');
+  });
 });

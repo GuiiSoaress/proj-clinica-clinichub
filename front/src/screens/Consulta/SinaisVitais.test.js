@@ -94,6 +94,9 @@ describe('Sinais vitais — Bluetooth com defeito', () => {
 
     await fireEvent.press(screen.getByTestId('botao-modo-manual'));
     expect(screen.getByTestId('campo-frequencia')).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByTestId('campo-frequencia'), '7a8b');
+    expect(screen.getByTestId('campo-frequencia').props.value).toBe('78');
   });
 
   it('conexão instável: o aparelho para de enviar e a tela mostra "sinal perdido" em vez do último valor', async () => {

@@ -123,8 +123,15 @@ public class MedicoController {
     public ResponseEntity<DadosDetalhamentoMedico> atualizar(@RequestBody @Valid DadosAtualizacaoMedico dados) {
         var medico = medicoRepository.getReferenceById(dados.id());
         medico.atualizarInformacoes(dados);
-        if (usuarioRepository != null && dados.nome() != null && !dados.nome().isBlank()) {
-            usuarioRepository.findByMedicoId(medico.getId()).ifPresent(u -> u.atualizarNome(medico.getNome()));
+        if (usuarioRepository != null) {
+            usuarioRepository.findByMedicoId(medico.getId()).ifPresent(u -> {
+                if (dados.nome() != null && !dados.nome().isBlank()) {
+                    u.atualizarNome(medico.getNome());
+                }
+                if (dados.fotoUri() != null) {
+                    u.atualizarFoto(medico.getFotoUri());
+                }
+            });
         }
         return ResponseEntity.ok(new DadosDetalhamentoMedico(medico));
     }
@@ -149,8 +156,15 @@ public class MedicoController {
                 dados.fotoUri(),
                 dados.especialidade()
         ));
-        if (usuarioRepository != null && dados.nome() != null && !dados.nome().isBlank()) {
-            usuarioRepository.findByMedicoId(id).ifPresent(u -> u.atualizarNome(medico.getNome()));
+        if (usuarioRepository != null) {
+            usuarioRepository.findByMedicoId(id).ifPresent(u -> {
+                if (dados.nome() != null && !dados.nome().isBlank()) {
+                    u.atualizarNome(medico.getNome());
+                }
+                if (dados.fotoUri() != null) {
+                    u.atualizarFoto(medico.getFotoUri());
+                }
+            });
         }
         return ResponseEntity.ok(new DadosDetalhamentoMedico(medico));
     }

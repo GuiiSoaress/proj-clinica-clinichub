@@ -35,4 +35,12 @@ describe('service da câmera', () => {
     ImagePicker.launchCameraAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///a.jpg' }] });
     await expect(tirarFoto()).resolves.toBe('file:///a.jpg');
   });
+
+  it('foto com base64: devolve data URI portátil para outros usuários', async () => {
+    ImagePicker.launchCameraAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///a.jpg', base64: 'abc123', mimeType: 'image/jpeg' }],
+    });
+    await expect(tirarFoto()).resolves.toBe('data:image/jpeg;base64,abc123');
+  });
 });

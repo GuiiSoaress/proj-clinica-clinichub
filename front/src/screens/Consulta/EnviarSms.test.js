@@ -7,6 +7,11 @@ import {
   pedirEnvioPeloServidor,
   consultarHistoricoSms,
 } from '../../services/sms';
+import { get } from '../../services/api';
+
+jest.mock('../../services/api', () => ({
+  get: jest.fn(),
+}));
 
 jest.mock('../../services/sms', () => ({
   ...jest.requireActual('../../services/sms'),
@@ -70,5 +75,26 @@ describe('Tela EnviarSms (Aula 13)', () => {
     await fireEvent.press(screen.getByTestId('botao-sms-aparelho'));
     await waitFor(() => expect(screen.getByTestId('retorno-sms-aparelho')).toBeOnTheScreen());
     expect(screen.getByTestId('retorno-sms-aparelho')).toHaveTextContent(/Confira no seu app de mensagens/);
+  });
+
+  it('já preenche o telefone formatado quando vem na consulta', async () => {
+    const rotaComDigitos = {
+      params: { consulta: { ...route.params.consulta, pacienteTelefone: '11999990002' } },
+    };
+    await render(<EnviarSms navigation={navigation} route={rotaComDigitos} />);
+    expect(screen.getByTestId('campo-sms-telefone').props.value).toBe('(11) 99999-0002');
+  });
+
+  it('busca o telefone do paciente na API quando não veio nos parâmetros da rota', async () => {
+    get.mockResolvedValueOnce({ id: 101, pacienteTelefone: '11988887777' });
+    const rotaSemTelefone = {
+      params: { consulta: { ...route.params.consulta, pacienteTelefone: null } },
+    };
+
+    await render(<EnviarSms navigation={navigation} route={rotaSemTelefone} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('campo-sms-telefone').props.value).toBe('(11) 98888-7777')
+    );
+    expect(get).toHaveBeenCalledWith('/consultas/101');
   });
 });

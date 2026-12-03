@@ -33,7 +33,8 @@ export async function tirarFoto() {
   const resultado = await ImagePicker.launchCameraAsync({
     allowsEditing: true,
     aspect: [1, 1],
-    quality: 0.6,
+    quality: 0.4,
+    base64: true,
   });
 
   // Fechar a câmera sem tirar foto é escolha normal do usuário, não erro.
@@ -41,5 +42,13 @@ export async function tirarFoto() {
     return null;
   }
 
-  return resultado.assets?.[0]?.uri || null;
+  const asset = resultado.assets?.[0];
+  if (!asset) {
+    return null;
+  }
+  if (asset.base64) {
+    const mime = asset.mimeType || 'image/jpeg';
+    return `data:${mime};base64,${asset.base64}`;
+  }
+  return asset.uri || null;
 }

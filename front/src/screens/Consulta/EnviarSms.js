@@ -8,6 +8,8 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import Icon from '../../components/Icons';
 import { Screen, Botao } from '../../components/Layout';
 import { formatarData } from '../../context/AppContext';
+import { get } from '../../services/api';
+import { mascararTelefone } from '../../regras';
 import {
   MODELOS,
   avaliarTexto,
@@ -31,6 +33,19 @@ function textoDoModelo(tipo, dataStr, hora) {
   return MODELOS.confirmacao(dataStr, hora);
 }
 
+function formatarTelefoneInicial(valor) {
+  if (!valor) return '';
+  const texto = String(valor).trim();
+  const digitos = texto.replace(/\D/g, '');
+  if (!texto.startsWith('+') && (digitos.length === 10 || digitos.length === 11)) {
+    return mascararTelefone(digitos);
+  }
+  if (texto.startsWith('+55') && (digitos.length === 12 || digitos.length === 13)) {
+    return mascararTelefone(digitos.slice(2));
+  }
+  return texto;
+}
+
 export default function EnviarSms({ navigation, route }) {
   const consulta = route?.params?.consulta || {};
   const dataStr = consulta?.data ? formatarData(new Date(consulta.data)) : '15/12/2026';
@@ -38,7 +53,7 @@ export default function EnviarSms({ navigation, route }) {
   const tipoInicial = route?.params?.tipoInicial || (consulta?.status === 'cancelada' ? 'cancelamento' : 'lembrete');
 
   const [tipo, setTipo] = useState(tipoInicial);
-  const [telefone, setTelefone] = useState(consulta?.pacienteTelefone || '');
+  const [telefone, setTelefone] = useState(() => formatarTelefoneInicial(consulta?.pacienteTelefone));
   const [texto, setTexto] = useState(() => textoDoModelo(tipoInicial, dataStr, hora));
   const [aparelhoDisponivel, setAparelhoDisponivel] = useState(null);
   const [confirmandoServidor, setConfirmandoServidor] = useState(false);
@@ -64,6 +79,30 @@ export default function EnviarSms({ navigation, route }) {
     verificarDisponibilidadeAparelho().then(setAparelhoDisponivel);
     carregarHistorico();
   }, []);
+
+  useEffect(() => {
+    const telParam = formatarTelefoneInicial(consulta?.pacienteTelefone);
+    if (telParam) {
+      setTelefone((atual) => atual || telParam);
+      return undefined;
+    }
+    if (!consulta?.id) return undefined;
+
+    let ativo = true;
+    get(`/consultas/${consulta.id}`)
+      .then((detalhe) => {
+        if (!ativo || !detalhe?.pacienteTelefone) return;
+        const telApi = formatarTelefoneInicial(detalhe.pacienteTelefone);
+        if (telApi) {
+          setTelefone((atual) => atual || telApi);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      ativo = false;
+    };
+  }, [consulta?.id, consulta?.pacienteTelefone]);
 
   const selecionarTipo = (novoTipo) => {
     setTipo(novoTipo);

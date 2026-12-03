@@ -325,8 +325,9 @@ const MedicoForm = ({ medico, onSave, onCancel, navigation }) => {
               testID="campo-numero"
               label="Número"
               placeholder="1200"
+              keyboardType="number-pad"
               value={formData.numero || ''}
-              onChangeText={(text) => handleChange('numero', text)}
+              onChangeText={(text) => handleChange('numero', text.replace(/\D/g, ''))}
               style={styles.metade}
             />
             <ValidatedInput

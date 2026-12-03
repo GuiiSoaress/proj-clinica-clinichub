@@ -78,7 +78,7 @@ export default function Confirmada({ navigation, route }) {
       </View>
 
       {/* Card de status do lembrete (Passo 3 - Item 13: Honestidade no aviso) */}
-      {emAberto && (
+      {emAberto && ehPaciente && (
         <View testID="status-lembrete" style={styles.cardLembrete}>
           <View style={styles.lembreteIcone}>
             <Icon name="calendarPlus" size={20} color={colors.green} />
@@ -151,13 +151,15 @@ export default function Confirmada({ navigation, route }) {
               )}
             </View>
           </View>
-          <Botao
-            testID="botao-sinais-vitais"
-            titulo={consulta.sinaisVitais ? 'Medir novamente' : 'Importar sinais vitais'}
-            variante={consulta.sinaisVitais ? 'branco' : 'primario'}
-            onPress={() => navigation.navigate('SinaisVitais', { consultaId: consulta.id })}
-            style={[{ marginVertical: 12 }, consulta.sinaisVitais && styles.botaoContorno]}
-          />
+          {!ehRecepcao && (
+            <Botao
+              testID="botao-sinais-vitais"
+              titulo={consulta.sinaisVitais ? 'Medir novamente' : 'Importar sinais vitais'}
+              variante={consulta.sinaisVitais ? 'branco' : 'primario'}
+              onPress={() => navigation.navigate('SinaisVitais', { consultaId: consulta.id })}
+              style={[{ marginVertical: 12 }, consulta.sinaisVitais && styles.botaoContorno]}
+            />
+          )}
         </View>
       )}
 

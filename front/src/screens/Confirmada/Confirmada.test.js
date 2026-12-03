@@ -64,4 +64,28 @@ describe('Consulta confirmada — lembrete com defeito', () => {
     expect(screen.getByTestId('resumo-data')).toHaveTextContent('15/12/2026');
     expect(screen.getByTestId('resumo-hora')).toHaveTextContent('14:00');
   });
+
+  it('perfil recepcao (admin): não exibe card de lembrete nem botão de medir novamente os bpms', async () => {
+    useApp.mockReturnValue({
+      consultas: [{ ...CONSULTA, sinaisVitais: { frequenciaMedia: 75, origem: 'manual' } }],
+      cancelar: jest.fn(),
+      usuario: { perfil: 'recepcao' },
+    });
+    await abrir();
+
+    expect(screen.queryByTestId('status-lembrete')).toBeNull();
+    expect(screen.queryByTestId('botao-sinais-vitais')).toBeNull();
+  });
+
+  it('perfil medico: não exibe card de lembrete, mas mantém opção de sinais vitais', async () => {
+    useApp.mockReturnValue({
+      consultas: [CONSULTA],
+      cancelar: jest.fn(),
+      usuario: { perfil: 'medico' },
+    });
+    await abrir();
+
+    expect(screen.queryByTestId('status-lembrete')).toBeNull();
+    expect(screen.getByTestId('botao-sinais-vitais')).toBeOnTheScreen();
+  });
 });

@@ -287,9 +287,13 @@ export function AppProvider({ children }) {
     return normalizada;
   }, []);
 
+  const ehPaciente = usuario?.perfil === 'paciente';
+
   const concluirConsulta = async (id) => {
     const atualizadaApi = await put(`/consultas/${id}/concluir`);
-    await cancelarLembrete(id);
+    if (ehPaciente) {
+      await cancelarLembrete(id);
+    }
     const normalizada = atualizadaApi ? normalizarConsulta(atualizadaApi) : null;
     setConsultas((atual) =>
       atual.map((c) =>
@@ -352,7 +356,7 @@ export function AppProvider({ children }) {
           hora,
         });
 
-        const resultadoLembrete = await agendarLembrete(nova, opcoesLembrete);
+        const resultadoLembrete = ehPaciente ? await agendarLembrete(nova, opcoesLembrete) : null;
         const consultaComLembrete = { ...nova, lembrete: resultadoLembrete };
 
         setConsultas((atual) => [...atual, consultaComLembrete]);
@@ -372,7 +376,7 @@ export function AppProvider({ children }) {
           hora,
         };
 
-        const resultadoLembrete = await agendarLembrete(consultaAtualizada, opcoesLembrete);
+        const resultadoLembrete = ehPaciente ? await agendarLembrete(consultaAtualizada, opcoesLembrete) : null;
         const consultaFinal = { ...consultaAtualizada, lembrete: resultadoLembrete };
 
         setConsultas((atual) => atual.map((c) => (String(c.id) === String(id) ? consultaFinal : c)));
@@ -381,7 +385,9 @@ export function AppProvider({ children }) {
 
       cancelar: async (id, motivo = 'PACIENTE_DESISTIU') => {
         await del('/consultas', { idConsulta: Number(id) || id, motivo });
-        await cancelarLembrete(id);
+        if (ehPaciente) {
+          await cancelarLembrete(id);
+        }
 
         setConsultas((atual) =>
           atual.map((c) =>
@@ -393,6 +399,7 @@ export function AppProvider({ children }) {
       },
 
       sincronizarLembretesAgenda: async () => {
+        if (!ehPaciente) return null;
         return await sincronizarLembretes(consultas);
       },
 

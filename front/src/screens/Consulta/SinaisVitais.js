@@ -236,7 +236,7 @@ export default function SinaisVitais({ navigation, route }) {
               testID="campo-frequencia"
               style={styles.campo}
               value={valorManual}
-              onChangeText={setValorManual}
+              onChangeText={(text) => setValorManual(text.replace(/\D/g, ''))}
               keyboardType="number-pad"
               placeholder="Ex.: 78"
               placeholderTextColor={colors.muted2}

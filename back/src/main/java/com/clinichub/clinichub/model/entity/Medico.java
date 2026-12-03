@@ -91,6 +91,10 @@ public class Medico {
         }
     }
 
+    public void atualizarFoto(String fotoUri) {
+        this.fotoUri = (fotoUri != null && !fotoUri.isBlank()) ? fotoUri : null;
+    }
+
     public void excluir() {
         this.ativo = false;
     }
